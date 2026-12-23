@@ -340,6 +340,59 @@ SDK = "26.08"
 EXTENSIONS = ("rust-stable", "golang", "node26", "openjdk25", "llvm23")
 
 
+# What every command is started by. It adds the libraries of
+# com.splashos.Headers and the programs from cargo, npm and go.
+#
+# What is built must also start outside, on SplashOS itself. So the linker
+# writes in each program where to look (LD_RUN_PATH): in the libraries of
+# headers, and in `runtime`, links to those of the SDK in Flatpak's folder on
+# the disk. Not the C library and the graphics drivers: those are the system's.
+STARTER = """#!/bin/sh
+export PATH="${PATH#/app/bin:}:$HOME/.local/bin:$HOME/.cargo/bin:$HOME/go/bin"
+top="$HOME/.local/share/headers"
+lib="$top/usr/lib/x86_64-linux-gnu"
+
+from='' is=''
+while IFS= read -r line; do
+    case "$line" in runtime-path=*) from="${line#*=}"; break ;; esac
+done < /.flatpak-info
+[ -f "$top/runtime/.from" ] && read -r is < "$top/runtime/.from"
+if [ "$is" != "$from" ]; then
+    new="$top/.runtime.$$"
+    mkdir -p "$new" && (
+        cd /usr/lib/x86_64-linux-gnu || exit
+        # "active" is still right after an update
+        base="${from%/files}"; base="${base%/*}/active/files/lib/x86_64-linux-gnu"
+        for f in *.so.* pulseaudio/*.so; do
+            case "$f" in
+                ld-linux*|libc.so*|libm.so*|libmvec.so*|libpthread.so*|libdl.so*|librt.so*|libutil.so*|libresolv.so*|libanl.so*|libnss_*|libnsl.so*|libthread_db.so*|libBrokenLocale.so*|libc_malloc*) ;;
+                libGL*|libEGL*|libOpenGL*|libgbm*|libdrm*) ;;
+                *) echo "$base/$f" ;;
+            esac
+        done | xargs -d '\\n' ln -s -t "$new"
+    ) 2>/dev/null
+    echo "$from" > "$new/.from"
+    rm -rf "$top/runtime"
+    mv -T "$new" "$top/runtime" 2>/dev/null || rm -rf "$new"
+fi
+
+export LD_RUN_PATH="${LD_RUN_PATH:+$LD_RUN_PATH:}$lib:$top/runtime"
+# the linker of Rust does not know that
+export CARGO_BUILD_RUSTFLAGS="${CARGO_BUILD_RUSTFLAGS:+$CARGO_BUILD_RUSTFLAGS }-Clink-arg=-Wl,--disable-new-dtags,-rpath,$lib:$top/runtime"
+if [ -d "$top/usr" ]; then
+    in="$top/usr/include:$top/usr/include/x86_64-linux-gnu"
+    export C_INCLUDE_PATH="${C_INCLUDE_PATH:+$C_INCLUDE_PATH:}$in"
+    export CPLUS_INCLUDE_PATH="${CPLUS_INCLUDE_PATH:+$CPLUS_INCLUDE_PATH:}$in"
+    export LIBRARY_PATH="${LIBRARY_PATH:+$LIBRARY_PATH:}$lib"
+    export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$lib"
+    export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:+$PKG_CONFIG_PATH:}$lib/pkgconfig:$top/usr/share/pkgconfig"
+    export CMAKE_PREFIX_PATH="${CMAKE_PREFIX_PATH:+$CMAKE_PREFIX_PATH:}$top/usr"
+    export ACLOCAL_PATH="${ACLOCAL_PATH:+$ACLOCAL_PATH:}$top/usr/share/aclocal"
+fi
+exec "${0##*/}" "$@"
+"""
+
+
 def toolfiles(p):
     """metadata, catalogue entry and the files of a `tools` package."""
     ext = p.get("extension")
@@ -423,6 +476,15 @@ def tools(p, up, work, key):
     (app / "files/etc/npmrc").write_text("prefix=${HOME}/.local\n")
     if p.get("extension"):
         (app / "files/sdk" / p["extension"]).mkdir(parents=True)
+    if (p["dir"] / "files").is_dir():
+        shutil.copytree(p["dir"] / "files", app / "files", dirs_exist_ok=True)
+    (app / "files/bin").mkdir(exist_ok=True)
+    starter = app / "files/bin/.start"
+    starter.write_text(STARTER)
+    starter.chmod(0o755)
+    for c in ["bash", *p["commands"]]:
+        if not (app / "files/bin" / c).exists():
+            (app / "files/bin" / c).symlink_to(".start")
     (app / "metadata").write_text(metadata)
     run("flatpak", "build-export", "--disable-sandbox", f"--arch={ARCH}", *sign_args(key), repo.path, app, p["branch"])
     return repo, set()
@@ -432,7 +494,7 @@ def source(p):
     """What a package is made from: another answer means building it again."""
     f = fingerprint(p["dir"])
     if p["kind"] == "tools":
-        f += hashlib.sha256(b"".join(x if isinstance(x, bytes) else x.encode() for x in toolfiles(p))).hexdigest()
+        f += hashlib.sha256(b"".join(x if isinstance(x, bytes) else x.encode() for x in (*toolfiles(p), STARTER))).hexdigest()
     return f
 
 

@@ -41,9 +41,19 @@ commands: [rustc, cargo]
 license: Apache-2.0 OR MIT
 ```
 
+A folder `files/` next to it goes into the app as it is; that is how `com.splashos.Headers` is made.
+
+What you build has the folders of its libraries in it (an rpath: `~/.local/share/headers` and Flatpak's runtime), so it starts on this computer without the tools. For a program to give away, set another with `-Wl,-rpath,…` or `patchelf`; other systems need to have the libraries themselves.
+
 Every installed extension is there for all of them: `make` from `com.splashos.Gcc` finds `cargo` when Rust is installed too. They see your files, as a compiler must. A new SDK is one line in `tools/usrpkg.py`; `tests/tools.sh` then tries every command.
 
 `branch: stable` is the default for all kinds.
+
+### Headers
+
+`com.splashos.Headers` is the command `headers`: `headers add gtk4`, `headers add SDL2/SDL.h`, `headers find`, `list`, `files`, `remove`, `update`. Headers are not Flatpaks. They come from the `-dev` packages of Debian's stable release, whose signature is checked, into `~/.local/share/headers`, without root. The compilers look there by themselves: include and library folders, pkg-config, CMake and aclocal. What the runtime has already is not fetched again, and the C library, compilers and graphics drivers are never taken from there.
+
+The release is `SUITE` in `packages/com.splashos.Headers/files/bin/headers`; its C library must not be newer than the one of SplashOS. `tests/test_headers.py` tests it without a network.
 
 ### Commands
 

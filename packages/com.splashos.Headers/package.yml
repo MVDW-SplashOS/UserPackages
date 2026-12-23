@@ -1,0 +1,12 @@
+kind: tools
+name: Headers
+summary: Get the libraries your programs are built with
+description: |
+  The headers of a library, and what else is needed to build a program with it: "headers add gtk4", "headers add SDL2/SDL.h". Where a header is from is looked up for you.
+
+  They go to a folder in your home, and the compilers from this Store find them by themselves. They come from Debian, checked against its signature.
+commands: [headers]
+keywords: [library, development, dev, include, pkg-config, debian]
+license: GPL-3.0-or-later
+url: https://github.com/MVDW-SplashOS/UserPackages
+color: ["#dc8add", "#613583"]

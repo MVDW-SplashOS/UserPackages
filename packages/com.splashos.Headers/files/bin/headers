@@ -1,0 +1,512 @@
+#!/usr/bin/python3
+"""headers - libraries to build with, for the compilers of SplashOS.
+
+usage:
+  headers add NAME...      a library (gtk4), a header (SDL2/SDL.h) or a package (libsdl2-dev)
+  headers find WORDS       libraries with that name, header or description
+  headers list             what you added; with --all also what that needed
+  headers files NAME       the files of a library
+  headers remove NAME...   with what nothing else needs
+  headers update           newer versions
+
+They go to ~/.local/share/headers, where gcc, clang, cargo and the others look
+by themselves. Nothing has to be given on the command line except the library:
+gcc app.c -lSDL2, or $(pkg-config --cflags --libs gtk4).
+"""
+import concurrent.futures, contextlib, fcntl, gzip, hashlib, io, json, lzma, os, re, shutil, sqlite3, subprocess, sys, tarfile, tempfile, time, urllib.error, urllib.request
+from pathlib import Path
+
+# Debian's stable release: its C library is older than that of SplashOS, so
+# its libraries work here. Everything is checked against Debian's signature.
+SUITE = "trixie"
+SOURCES = [("https://deb.debian.org/debian", SUITE), ("https://security.debian.org/debian-security", f"{SUITE}-security")]
+KEYS = Path(__file__).resolve().parent.parent / "share/headers/debian.gpg"
+ARCH, TRIPLE = "amd64", "x86_64-linux-gnu"
+HOME = Path(os.environ["HOME"])
+TOP = Path(os.environ.get("HEADERS_DIR", HOME / ".local/share/headers"))
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "headers"
+SYSTEM = Path(os.environ.get("HEADERS_SYSTEM", "/usr"))
+# the C library and the compiler's own are the runtime's, always; the drivers
+# of the graphics card too
+NEVER = re.compile(r"(libc6|linux-libc|libcrypt|libgcc|libstdc\+\+|gcc-|cpp-|libasan|libtsan|libubsan|liblsan|libgomp|libatomic|libitm|libquadmath|libhwasan|libllvm|mesa-|libgl1-mesa-dri|nvidia-|debconf|dpkg|python3|perl).*")
+SECTIONS = {"libs", "libdevel", "devel", "x11", "gnome", "graphics", "sound", "video", "math", "science", "net", "database", "games", "electronics", "oldlibs", "otherosfs", "utils", "text", "kde"}
+
+
+def runtime():
+    m = re.search(r'^VERSION_ID="?([^"\n]*)', (SYSTEM / "lib/os-release").read_text(), re.M) if (SYSTEM / "lib/os-release").exists() else None
+    return m[1] if m else ""
+
+
+class Stop(Exception):
+    pass
+
+
+def say(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+# ---- the lists --------------------------------------------------------------
+
+def get(url, sha=None):
+    for wait in (1, 3, None):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "headers"}), timeout=60) as r:
+                data = r.read()
+            break
+        except urllib.error.HTTPError as e:
+            raise Stop(f"{url}: {e}")
+        except OSError as e:
+            if wait is None:
+                raise Stop(f"{url}: {getattr(e, 'reason', e)}")
+            time.sleep(wait)
+    if sha and hashlib.sha256(data).hexdigest() != sha:
+        raise Stop(f"{url} is not what Debian signed; try again later")
+    return data
+
+
+def signed(base, suite):
+    """The checksums of a release, when the signature on them is right."""
+    data = get(f"{base}/dists/{suite}/InRelease")
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / "in").write_bytes(data)
+        r = subprocess.run(["gpgv", "--keyring", KEYS, "--output", f"{d}/out", f"{d}/in"], capture_output=True, text=True)
+        if r.returncode:
+            raise Stop(f"{base}: the signature is not right\n{r.stderr}")
+        text = (Path(d) / "out").read_text()
+    if not re.search(rf"^Codename: {re.escape(suite)}$", text, re.M):
+        raise Stop(f"{base}: this is not {suite}")
+    until = re.search(r"^Valid-Until: (.*)$", text, re.M)
+    if until and time.mktime(time.strptime(until[1], "%a, %d %b %Y %H:%M:%S %Z")) < time.time() - 86400:
+        raise Stop(f"{base}: this list is too old")
+    sums = text.split("\nSHA256:\n", 1)[1]
+    return {m[2]: m[1] for m in re.finditer(r"^ ([0-9a-f]{64}) +\d+ (\S+)$", sums, re.M)}
+
+
+def order(c):
+    return -1 if c == "~" else 0 if c.isdigit() or not c else ord(c) if c.isalpha() else ord(c) + 256
+
+
+def compare(a, b):
+    """Debian's order of versions."""
+    def halves(v):
+        epoch, _, rest = v.rpartition(":")
+        up, _, rev = rest.rpartition("-") if "-" in rest else (rest, "", "0")
+        return int(epoch or 0), up, rev
+    x, y = halves(a), halves(b)
+    if x[0] != y[0]:
+        return -1 if x[0] < y[0] else 1
+    for p, q in zip(x[1:], y[1:]):
+        while p or q:
+            m, n = re.match(r"\D*", p)[0], re.match(r"\D*", q)[0]
+            for i in range(max(len(m), len(n))):
+                d = order(m[i:i + 1]) - order(n[i:i + 1])
+                if d:
+                    return -1 if d < 0 else 1
+            p, q = p[len(m):], q[len(n):]
+            m, n = re.match(r"\d*", p)[0], re.match(r"\d*", q)[0]
+            if int(m or 0) != int(n or 0):
+                return -1 if int(m or 0) < int(n or 0) else 1
+            p, q = p[len(m):], q[len(n):]
+    return 0
+
+
+def fresh(name, build, renew):
+    """A list as a small database in the cache; made again after a week."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    f = CACHE / f"{SUITE}-{name}.db"
+    if renew or not f.exists() or time.time() - f.stat().st_mtime > 7 * 86400:
+        new = f.with_suffix(".new")
+        new.unlink(missing_ok=True)
+        try:
+            db = sqlite3.connect(new)
+            build(db)
+            db.commit()
+            db.close()
+            new.replace(f)
+        except Stop as e:
+            if renew or not f.exists():
+                raise
+            say(f"Going on with the old list: {e}")
+    return sqlite3.connect(f)
+
+
+def packages(renew=False):
+    def build(db):
+        say("Fetching the list of libraries…")
+        db.execute("create table p (name text primary key, version text, depends text, section text, url text, sha text, size int, about text)")
+        db.execute("create table provides (name text, by text)")
+        for base, suite in SOURCES:
+            data = get(f"{base}/dists/{suite}/main/binary-{ARCH}/Packages.xz", signed(base, suite)[f"main/binary-{ARCH}/Packages.xz"])
+            for block in lzma.decompress(data).decode().split("\n\n"):
+                p = dict(re.findall(r"^([A-Za-z0-9-]+): (.*)$", block, re.M))
+                if not p.get("Package"):
+                    continue
+                old = db.execute("select version from p where name=?", (p["Package"],)).fetchone()
+                if old and compare(old[0], p["Version"]) >= 0:
+                    continue
+                needs = ", ".join(filter(None, (p.get("Pre-Depends"), p.get("Depends"))))
+                db.execute("insert or replace into p values (?,?,?,?,?,?,?,?)", (p["Package"], p["Version"], needs, p.get("Section", ""), f"{base}/{p['Filename']}", p["SHA256"], int(p["Size"]), p.get("Description", "")))
+                db.executemany("insert into provides values (?,?)", [(x.split()[0], p["Package"]) for x in p.get("Provides", "").split(",") if x.strip()])
+        db.execute("create index i on provides (name)")
+    return fresh("packages", build, renew)
+
+
+WANTED = re.compile(rf"^(usr/include/\S+|usr/(?:lib/{TRIPLE}|lib|share)/pkgconfig/\S+\.pc|usr/lib/{TRIPLE}/lib[^/\s]+\.(?:so|a))\s+(\S+)$")
+
+
+def files(renew=False):
+    def build(db):
+        say("Fetching the list of headers (once; about 50 MB)…")
+        db.execute("create table f (base text, path text, package text)")
+        base, suite = SOURCES[0]
+        sums = signed(base, suite)
+        for arch in (ARCH, "all"):
+            name = f"main/Contents-{arch}.gz"
+            data = get(f"{base}/dists/{suite}/{name}", sums[name])
+            for line in gzip.open(io.BytesIO(data), "rt", errors="replace"):
+                m = WANTED.match(line)
+                if m:
+                    path = m[1].removeprefix(f"usr/include/{TRIPLE}/").removeprefix("usr/include/")
+                    db.executemany("insert into f values (?,?,?)", [(path.rsplit("/", 1)[-1], path, p.rsplit("/", 1)[-1]) for p in m[2].split(",")])
+        db.execute("create index i on f (base)")
+    return fresh("files", build, renew)
+
+
+# ---- finding ----------------------------------------------------------------
+
+def row(db, name):
+    r = db.execute("select * from p where name=?", (name,)).fetchone()
+    return r and dict(zip(("name", "version", "depends", "section", "url", "sha", "size", "about"), r))
+
+
+def owners(what):
+    """The packages with this header, pkg-config or library name; the best first."""
+    name = what.rsplit("/", 1)[-1]
+    found = files().execute("select path, package from f where base=?", (name,)).fetchall()
+    found = [(p, q) for p, q in found if p == what or p.endswith("/" + what)]
+    # the nearest to the top, from the package that looks most like it
+    stem = re.sub(r"\W", "", name.rsplit(".", 1)[0]).lower()
+    found.sort(key=lambda x: (x[0].count("/"), not x[1].endswith("-dev"), stem not in re.sub(r"\W", "", x[1]), len(x[1]), x[1]))
+    return list(dict.fromkeys(q for _, q in found))
+
+
+def resolve(db, what):
+    what = what.strip("<>\"")
+    if what.startswith("-l"):
+        what = f"lib{what[2:]}.so"
+    if row(db, what) and (what.endswith("-dev") or not row(db, f"{what}-dev")) and row(db, what)["section"] == "libdevel":
+        return what
+    if "/" in what or re.search(r"\.(h|hh|hpp|hxx|pc|so|a)$", what):
+        found = owners(what)
+    else:
+        found = owners(what + ".pc") or [n for n in (f"lib{what}-dev", f"{what}-dev", f"lib{what.lower()}-dev") if row(db, n)] or owners(what) or owners(f"lib{what}.so")
+    found = [f for f in found if row(db, f)]
+    if not found:
+        raise Stop(f"There is nothing called {what}. Try: headers find {what}")
+    if len(found) > 1 and len(found) < 8:
+        say(f"{what}: taking {found[0]}; also in {', '.join(found[1:])}")
+    return found[0]
+
+
+def find(words):
+    db = packages()
+    like = [f"%{w}%" for w in words]
+    hits = db.execute("select name, version, about from p where section='libdevel' and " + " and ".join("(name like ? or about like ?)" for _ in words), [x for w in like for x in (w, w)]).fetchall()
+    first = []
+    if len(words) == 1:
+        w = words[0]
+        first = owners(w) if "/" in w or "." in w else owners(w + ".pc") + owners(w + ".h")
+    rows = [(r["name"], r["version"], r["about"]) for r in map(lambda n: row(db, n), dict.fromkeys(first)) if r]
+    hits.sort(key=lambda r: (not all(w.lower() in r[0] for w in words), len(r[0])))
+    rows += [h for h in hits if h[0] not in first]
+    if not rows:
+        raise Stop("Nothing found")
+    mine = state()["packages"]
+    for n, v, about in rows[:25]:
+        print(f"{'*' if n in mine else ' '} {n:<32} {v.split(':')[-1]:<22} {about}")
+    if len(rows) > 25:
+        say(f"  and {len(rows) - 25} more")
+
+
+# ---- installing -------------------------------------------------------------
+
+def state():
+    try:
+        return json.loads((TOP / "installed.json").read_text())
+    except FileNotFoundError:
+        return {"suite": SUITE, "runtime": runtime(), "wanted": [], "packages": {}}
+
+
+def save(s):
+    TOP.mkdir(parents=True, exist_ok=True)
+    new = TOP / "installed.json.new"
+    new.write_text(json.dumps(s, indent=1))
+    new.replace(TOP / "installed.json")
+
+
+@contextlib.contextmanager
+def alone():
+    TOP.mkdir(parents=True, exist_ok=True)
+    with open(TOP / ".lock", "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+KEEP = re.compile(rf"(usr/include/.|usr/lib/{TRIPLE}/([^/]+\.(so(\.[\w.]+)?|a|o|la)$|pkgconfig/|cmake/|[^/]+/include/|[^/]+/[^/]+\.(so[\w.]*|a)$)|usr/lib/(cmake|pkgconfig)/|usr/share/(pkgconfig|cmake|aclocal|[^/]*-?protocols)/|usr/share/[^/]+/cmake/).*")
+
+
+def unpack(deb):
+    """The files that matter when building: {path: (bytes or the target of a link, mode)}."""
+    if deb[:8] != b"!<arch>\n":
+        raise Stop("this is not a package")
+    at = 8
+    while at < len(deb):
+        name, size = deb[at:at + 16].decode().strip().rstrip("/"), int(deb[at + 48:at + 58])
+        if name.startswith("data.tar"):
+            break
+        at += 60 + size + size % 2
+    else:
+        raise Stop("the package is empty")
+    out = {}
+    data = deb[at + 60:at + 60 + size]
+    if name.endswith(".zst"):
+        data = subprocess.run(["zstd", "-dc"], input=data, stdout=subprocess.PIPE, check=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(data)) as t:
+        for m in t:
+            path = os.path.normpath(m.name).lstrip("/")
+            if path.startswith("lib/"):
+                path = "usr/" + path
+            if path.startswith("..") or not KEEP.fullmatch(path):
+                continue
+            if m.issym():
+                target = m.linkname
+                if target.startswith("/"):
+                    target = os.path.relpath("/" + ("usr/" if target.startswith("/lib/") else "") + target.lstrip("/"), "/" + os.path.dirname(path))
+                # a link must not lead out of the folder
+                if os.path.normpath(os.path.join(os.path.dirname(path), target)).startswith("usr/"):
+                    out[path] = (target, None)
+            elif m.isfile():
+                out[path] = (t.extractfile(m).read(), 0o755 if m.mode & 0o100 else 0o644)
+            elif m.islnk():
+                out[path] = out.get(os.path.normpath(m.linkname).lstrip("/"), (b"", 0o644))
+    return out
+
+
+def in_runtime(tree):
+    """Does the runtime have this library already? Two of one would clash."""
+    def there(path):
+        name = os.path.basename(path)
+        folders = ("lib/pkgconfig", f"lib/{TRIPLE}/pkgconfig", "share/pkgconfig") if path.endswith(".pc") else (f"lib/{TRIPLE}", "lib")
+        return any((SYSTEM / f / name).exists() for f in folders)
+    pcs = [p for p in tree if p.endswith(".pc")]
+    if pcs:
+        return any(map(there, pcs))
+    libs = [p for p in tree if re.fullmatch(rf"usr/lib/{TRIPLE}/[^/]+\.so(\.\d+)?", p)]
+    if libs:
+        return all(map(there, libs))
+    heads = [p for p in tree if p.startswith("usr/include/")]
+    return bool(heads) and all((SYSTEM / p.removeprefix("usr/")).exists() for p in heads)
+
+
+def needs(db, p):
+    for one in p["depends"].split(","):
+        choice = []
+        for alt in one.split("|"):
+            name = re.split(r"[\s(:]", alt.strip())[0]
+            if not name:
+                continue
+            by = [name] if row(db, name) else [x for x, in db.execute("select by from provides where name=? order by by", (name,))]
+            choice += by
+        for name in choice[:1]:
+            q = row(db, name)
+            if q and not NEVER.fullmatch(name) and q["section"] in SECTIONS:
+                yield name
+
+
+def rewrite(path, data, have):
+    """What says /usr must say where it is now."""
+    if not path.endswith((".pc", ".cmake", ".la", ".m4")):
+        return data
+    text = data.decode(errors="surrogateescape")
+    if path.endswith(".pc"):
+        text = re.sub(r"^(\s*(?:exec_)?prefix\s*=\s*)/usr/?\s*$", lambda m: f"{m[1]}{TOP}/usr", text, flags=re.M)
+    text = re.sub(r"(?:(?<=-I)|(?<=-L)|(?<![\w./}$-]))/usr/(?:include|lib|share)(?:/[\w.+-]+)*", lambda m: f"{TOP}{m[0]}" if m[0].lstrip("/") in have else m[0], text)
+    return text.encode(errors="surrogateescape")
+
+
+def closure(db, wanted, had):
+    """Everything the wanted ones need, with the files of what is new."""
+    out, todo, skipped = {}, list(dict.fromkeys(wanted)), []
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        def fetch(p):
+            name = p["name"]
+            old = had.get(name)
+            if old and old["version"] == p["version"]:
+                return name, p, old, None
+            return name, p, None, unpack(get(p["url"], p["sha"]))
+        seen = set(todo)
+        while todo:
+            now, todo = todo, []
+            rows = [row(db, n) for n in now]
+            if None in rows:
+                raise Stop(f"{now[rows.index(None)]} is not there any more; take it off with: headers remove")
+            for name, p, old, tree in pool.map(fetch, rows):
+                if old:
+                    e = old
+                else:
+                    e = {"version": p["version"], "files": [], "runtime": in_runtime(tree)}
+                    if not e["runtime"]:
+                        e["tree"] = tree
+                out[name] = e
+                if e["runtime"]:
+                    skipped.append(name)
+                    continue
+                # a -dev package can be only a list of others; anything else
+                # without a library is a tool or data, and so is what it needs
+                if not name.endswith("-dev") and not any(".so" in f for f in [*e["files"], *e.get("tree", {})]):
+                    continue
+                for n in needs(db, p):
+                    if n not in seen:
+                        seen.add(n)
+                        todo.append(n)
+    return out, skipped
+
+
+def change(db, wanted):
+    """Makes the folder what it must be for these."""
+    s = state()
+    # another runtime has other libraries of its own
+    had = s["packages"] if (s["suite"], s.get("runtime")) == (SUITE, runtime()) else {}
+    now, skipped = closure(db, wanted, had)
+    have = {f for e in now.values() for f in [*e["files"], *e.get("tree", {})]}
+    have |= {os.path.dirname(f) for f in have} | {"usr/include", f"usr/include/{TRIPLE}", f"usr/lib/{TRIPLE}"}
+    fresh_ones = [n for n, e in now.items() if "tree" in e]
+    for name in fresh_ones:
+        for path, (data, mode) in now[name].pop("tree").items():
+            to = TOP / path
+            if mode is None:
+                target = os.path.normpath(os.path.join(os.path.dirname(path), data))
+                if target not in have:
+                    # the library itself is the runtime's
+                    data = str(SYSTEM / target.removeprefix("usr/"))
+                    if not os.path.exists(data):
+                        continue
+            to.parent.mkdir(parents=True, exist_ok=True)
+            new = to.with_name(to.name + ".new~")
+            new.unlink(missing_ok=True)
+            if mode is None:
+                new.symlink_to(data)
+            else:
+                new.write_bytes(rewrite(path, data, have))
+                new.chmod(mode)
+            new.replace(to)
+            now[name]["files"].append(path)
+    keep = {f for e in now.values() for f in e["files"]}
+    for path in {f for e in s["packages"].values() for f in e["files"]} - keep:
+        (TOP / path).unlink(missing_ok=True)
+        d = (TOP / path).parent
+        while d != TOP and not any(d.iterdir()):
+            d.rmdir()
+            d = d.parent
+    if keep:
+        # CMake files of some libraries want it to be there
+        (TOP / "usr/bin").mkdir(exist_ok=True)
+    else:
+        shutil.rmtree(TOP / "usr", ignore_errors=True)
+    save({"suite": SUITE, "runtime": runtime(), "wanted": sorted(wanted), "packages": now})
+    gone = [n for n in s["packages"] if n not in now]
+    return fresh_ones, gone, skipped
+
+
+def hint(db, name):
+    """How to build with it."""
+    e = state()["packages"][name]
+    pcs = sorted((os.path.basename(f)[:-3] for f in e["files"] if f.endswith(".pc")), key=len)
+    if pcs:
+        return f"$(pkg-config --cflags --libs {pcs[0]})" + (f"   (also {', '.join(pcs[1:5])})" if len(pcs) > 1 else "")
+    libs = sorted((os.path.basename(f)[3:-3] for f in e["files"] if re.fullmatch(rf"usr/lib/{TRIPLE}/lib[^/]+\.so", f)), key=len)
+    if libs:
+        return " ".join(f"-l{x}" for x in libs[:3])
+    heads = sorted((f for f in e["files"] if f.startswith("usr/include/")), key=lambda f: (f.count("/"), len(f)))
+    return f"#include <{heads[0].removeprefix('usr/include/').removeprefix(TRIPLE + '/')}>" if heads else ""
+
+
+def names(wanted, all_):
+    """Of what is there: a package, or a short way to say it."""
+    out = []
+    for w in wanted:
+        hit = next((n for n in (w, f"lib{w}-dev", f"{w}-dev") if n in all_), None) or next((n for n, e in all_.items() if any(os.path.basename(f) == f"{w}.pc" or ("/" in w or "." in w) and f.endswith("/" + w) for f in e["files"])), None)
+        if not hit:
+            raise Stop(f"{w} is not installed")
+        out.append(hit)
+    return out
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    command, rest = argv[0], argv[1:]
+    flags = [a for a in rest if a.startswith("--")]
+    rest = [a for a in rest if not a.startswith("--")]
+    if command in ("add", "install") and rest:
+        with alone():
+            db = packages()
+            new = [resolve(db, w) for w in rest]
+            fresh_ones, _, skipped = change(db, [*state()["wanted"], *new])
+            s = state()
+            for n in new:
+                if n in skipped:
+                    say(f"{n}: the compilers have this already")
+                else:
+                    say(f"{n} {s['packages'][n]['version'].split(':')[-1]}: {hint(db, n)}")
+            extra = len([n for n in fresh_ones if n not in new])
+            if extra:
+                say(f"With {extra} more that this needs")
+            save({**s, "wanted": [w for w in s["wanted"] if w not in skipped]})
+    elif command in ("find", "search") and rest:
+        find(rest)
+    elif command == "list":
+        s = state()
+        for n in sorted(s["packages"] if "--all" in flags else s["wanted"]):
+            if s["packages"][n]["files"] or n in s["wanted"]:
+                print(f"{n:<32} {s['packages'][n]['version'].split(':')[-1]}")
+    elif command == "files" and len(rest) == 1:
+        s = state()
+        print("\n".join(f"{TOP}/{f}" for f in s["packages"][names(rest, s["packages"])[0]]["files"]))
+    elif command in ("remove", "uninstall") and rest:
+        with alone():
+            s = state()
+            out = names(rest, {n: s["packages"][n] for n in s["wanted"]})
+            _, gone, _ = change(packages(), [w for w in s["wanted"] if w not in out])
+            left = state()["packages"]
+            gone = [n for n in gone if s["packages"][n]["files"]]
+            if gone:
+                say(f"Removed {', '.join(gone)}")
+            for n in out:
+                if n in left:
+                    say(f"{n} stays: something else that you added needs it")
+    elif command in ("update", "upgrade"):
+        with alone():
+            before = state()
+            fresh_ones, gone, _ = change(packages(renew=True), before["wanted"])
+            for n in fresh_ones:
+                if n in before["packages"]:
+                    say(f"{n}: {before['packages'][n]['version']} → {state()['packages'][n]['version']}")
+            say("Up to date" if not fresh_ones and not gone else f"{len(fresh_ones)} updated")
+    else:
+        say(__doc__.strip())
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Stop as e:
+        say(e)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except BrokenPipeError:
+        os._exit(0)
