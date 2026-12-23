@@ -1,0 +1,14 @@
+kind: debian
+name: Starship
+summary: A prompt that tells you more
+description: |
+  Shows the folder, git branch and language versions in your prompt. Add this to ~/.bashrc: eval "$(starship init bash)"
+packages: [starship]
+commands: [starship]
+system: true
+symbol: prompt
+category: Utility
+keywords: [prompt, shell, git]
+license: ISC
+url: https://starship.rs
+color: ["#dd0b78"]

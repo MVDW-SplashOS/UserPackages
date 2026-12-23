@@ -1,0 +1,14 @@
+kind: debian
+name: Search Tools
+summary: More ways to search and replace
+description: |
+  pdfgrep looks in PDF files, ugrep also in archives, ag in code, sd replaces text and peco lets you pick a line.
+packages: [ugrep, silversearcher-ag, pdfgrep, sd, peco]
+commands: [ugrep, ag, pdfgrep, sd, peco]
+system: true
+symbol: grep
+category: Utility
+keywords: [grep, search, pdf, replace]
+license: BSD-3-Clause AND Apache-2.0
+url: https://ugrep.com
+color: ["#c01c28"]

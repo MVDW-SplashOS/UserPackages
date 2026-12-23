@@ -1,0 +1,13 @@
+kind: debian
+name: NeoMutt
+summary: E-mail in the terminal
+description: |
+  Reads and writes mail over IMAP, POP3 and SMTP, with threads, tags and encryption.
+packages: [neomutt]
+commands: [neomutt]
+system: true
+category: Network
+keywords: [mail, email, imap]
+license: GPL-2.0-or-later
+url: https://neomutt.org
+color: ["#a2734c"]

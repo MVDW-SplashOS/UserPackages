@@ -1,0 +1,13 @@
+kind: debian
+name: Newsboat
+summary: Read the news of the sites you follow
+description: |
+  An RSS and Atom reader. Put the addresses of feeds in ~/.newsboat/urls; podboat downloads podcasts.
+packages: [newsboat]
+commands: [newsboat, podboat]
+system: true
+category: Network
+keywords: [rss, atom, feed, news, podcast]
+license: MIT
+url: https://newsboat.org
+color: ["#c64600"]

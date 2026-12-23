@@ -1,0 +1,13 @@
+kind: debian
+name: tldr
+summary: Short help with examples
+description: |
+  How do I use tar again? tldr tar. Get the pages first with: tldr --update
+packages: [tealdeer]
+commands: [tldr]
+system: true
+category: Utility
+keywords: [help, manual, examples]
+license: MIT OR Apache-2.0
+url: https://tealdeer-rs.github.io/tealdeer/
+color: ["#e5a50a"]

@@ -1,0 +1,14 @@
+kind: debian
+name: Rename and Duplicates
+summary: Tidy up names, and files you have twice
+description: |
+  mmv renames many files at once, detox takes odd characters out of names; fdupes, jdupes and rdfind find files that are the same.
+packages: [rename, mmv, detox, fdupes, jdupes, rdfind]
+commands: [mmv, detox, fdupes, jdupes, rdfind]
+system: true
+symbol: dup
+category: Utility
+keywords: [rename, duplicate, clean]
+license: GPL-3.0-or-later AND MIT
+url: https://github.com/adrianlopezroche/fdupes
+color: ["#5e5c64"]

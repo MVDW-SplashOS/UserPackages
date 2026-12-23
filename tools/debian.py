@@ -34,7 +34,7 @@ Stop = headers.Stop
 GLIBC = re.compile(r"(ld-linux.*|lib(c|m|mvec|pthread|dl|rt|util|resolv|anl|nss_.*|BrokenLocale|thread_db))\.so.*")
 # never followed when looking for libraries
 SKIP = re.compile(r"(libc6|libc-bin|debconf.*|dpkg|install-info|init-system-helpers|systemd.*|perl(-base)?|python3.*|ucf|adduser|passwd|cdebconf|media-types|sensible-utils)$")
-DROP = re.compile(r"usr/share/(man|info|lintian|bash-completion|zsh|fish|doc-base|menu|bug|applications|pixmaps|icons|metainfo|binfmts|gitweb|initramfs-tools|vim|emacs|apport|reportbug)(/|$)|usr/(include|games)(/|$)|usr/lib/(systemd|tmpfiles\.d|sysusers\.d|udev|modules-load\.d|sysctl\.d|pkgconfig|debug)(/|$)|usr/lib/[^/]+/(pkgconfig|cmake)(/|$)|etc/(init\.d|cron.*|default|logrotate\.d|pam\.d|apparmor.*|ufw|bash_completion\.d|network|dhcp|ppp|xdg|systemd|init|modprobe\.d)(/|$)|.*\.(a|la)$")
+DROP = re.compile(r"usr/share/(man|info|lintian|bash-completion|zsh|fish|doc-base|menu|bug|applications|pixmaps|icons|metainfo|binfmts|gitweb|initramfs-tools|vim|emacs|apport|reportbug)(/|$)|usr/include(/|$)|usr/lib/(systemd|tmpfiles\.d|sysusers\.d|udev|modules-load\.d|sysctl\.d|pkgconfig|debug)(/|$)|usr/lib/[^/]+/(pkgconfig|cmake)(/|$)|etc/(init\.d|cron.*|default|logrotate\.d|pam\.d|apparmor.*|ufw|bash_completion\.d|network|dhcp|ppp|xdg|systemd|init|modprobe\.d)(/|$)|.*\.(a|la)$")
 
 
 class Lists:
@@ -132,7 +132,8 @@ def keep(m, into):
     """Files and links that are of use, all below usr/ or etc/."""
     def usr(path):
         path = os.path.normpath(path)
-        return re.sub(r"^(/?)(lib|lib64|bin|sbin)/", r"\1usr/\2/", path)
+        path = re.sub(r"^(/?)(lib|lib64|bin|sbin)/", r"\1usr/\2/", path)
+        return re.sub(r"^(/?)usr/games/", r"\1usr/bin/", path)
     name = usr(m.name)
     if not name.startswith(("usr/", "etc/")) or DROP.match(name) or not (m.isfile() or m.issym() or m.islnk()):
         return None
@@ -259,6 +260,21 @@ def move(root):
                 f.write_bytes(new)
 
 
+def replace(root, pairs):
+    """Other text of the same length in a file, for what `move` cannot see."""
+    for path, texts in pairs.items():
+        files = [f for f in sorted(root.glob(path)) if f.is_file() and not f.is_symlink()]
+        if not files:
+            raise Stop(f"replace: there is no {path}")
+        for old, new in ((a.encode(), b.encode()) for a, b in texts.items()):
+            if len(old) != len(new):
+                raise Stop(f"replace: {old.decode()} and {new.decode()} are not as long")
+            if not any(old in f.read_bytes() for f in files):
+                raise Stop(f"replace: {old.decode()} is not in {path}")
+            for f in files:
+                f.write_bytes(f.read_bytes().replace(old, new))
+
+
 START = """#!/bin/sh
 app="${{0%/commands/*}}"
 {outside}{env}exec "$app/{program}"{args} "$@"
@@ -266,7 +282,17 @@ app="${{0%/commands/*}}"
 # started in the sandbox after all (by a Flatpak that does not know
 # `unsandboxed`): out of it again
 OUTSIDE = """if [ -e /.flatpak-info ]; then
-    while IFS= read -r l; do case "$l" in app-path=*) exec flatpak-spawn --host "${{l#*=}}/commands/{command}" "$@" ;; esac; done < /.flatpak-info
+    here=
+    while IFS= read -r l; do case "$l" in app-path=*) here="${{l#*=}}" ;; esac; done < /.flatpak-info
+    # not in the loop: the program would read that file as its input
+    if [ -n "$here" ]; then
+        set -- "$here/commands/{command}" "$@"
+        # what the terminal knows and the session does not
+        for v in TERM COLORTERM NO_COLOR EDITOR VISUAL PAGER SSH_AUTH_SOCK; do
+            eval '[ -z "$'$v'" ] || set -- "--env='$v'=$'$v'" "$@"'
+        done
+        exec flatpak-spawn --host "$@"
+    fi
 fi
 [ -n "$SSL_CERT_FILE" ] || [ -e /etc/ssl/certs/ca-certificates.crt ] || [ ! -e /etc/pki/tls/certs/ca-bundle.crt ] || export SSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt
 """
@@ -312,6 +338,7 @@ def assemble(p, files, cache, work):
         shutil.rmtree(usr / "share/locale", ignore_errors=True)
     else:
         move(root)
+    replace(root, p.get("replace") or {})
     rpaths(root)
     files.mkdir(parents=True, exist_ok=True)
     shutil.copytree(usr, files, symlinks=True, dirs_exist_ok=True)

@@ -1,0 +1,13 @@
+kind: debian
+name: Lua
+summary: Run and write Lua programs
+description: |
+  The small language inside many games and editors, also as the fast LuaJIT.
+packages: [lua5.4, luajit]
+commands: [{ lua: lua5.4 }, { luac: luac5.4 }, luajit]
+system: true
+category: Development
+keywords: [language, programming, script]
+license: MIT
+url: https://www.lua.org
+color: ["#2c2d72"]

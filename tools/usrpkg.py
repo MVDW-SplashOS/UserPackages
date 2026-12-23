@@ -105,7 +105,7 @@ def package(d):
         "patch": {"note", "patches", "branch", "manifest"},
         "tweak": {"note", "overlay", "remove", "permissions", "branch"},
         "tools": {"name", "summary", "description", "extension", "commands", "keywords", "license", "url", "color", "branch"},
-        "debian": {"name", "summary", "description", "packages", "commands", "system", "environment", "arguments", "remove", "permissions",
+        "debian": {"name", "summary", "description", "packages", "commands", "system", "environment", "arguments", "remove", "replace", "permissions",
                    "category", "symbol", "keywords", "license", "url", "color", "branch"},
     }
     kind = p.get("kind")

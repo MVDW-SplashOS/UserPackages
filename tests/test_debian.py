@@ -42,6 +42,7 @@ class Files(unittest.TestCase):
                 return m and (m.name, m.linkname, m.mode)
             self.assertEqual(keep("./usr/bin/a", mode=0o4755), ("usr/bin/a", "", 0o755))
             self.assertEqual(keep("./lib/x/liba.so")[0], "usr/lib/x/liba.so")
+            self.assertEqual(keep("./usr/games/sl")[0], "usr/bin/sl")
             self.assertEqual(keep("./usr/bin/b", "/lib/b/b")[1], "../lib/b/b")
             self.assertEqual(keep("./usr/share/doc/a/copyright")[0], "usr/share/doc/a/copyright")
             for no in ("./usr/share/doc/a/README", "./usr/share/man/man1/a.1.gz", "./usr/include/a.h", "./var/lib/a", "./etc/init.d/a", "./usr/lib/systemd/system/a.service"):
@@ -65,6 +66,17 @@ class Files(unittest.TestCase):
             self.assertEqual(new, b"\0/app/share/nmap/data\0/app/share/nmap/%s\0/usr/share/zoneinfo/UTC\0/usr/bin/env\0/app/bin/prog\0")
             self.assertEqual(len(new), len(old))
 
+    def test_replace(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            (root / "usr").mkdir()
+            (root / "usr/x.so.1").write_bytes(b"\0/usr/sha\1")
+            d.replace(root, {"usr/x.so.*": {"/usr/sha": "/app/sha"}})
+            self.assertEqual((root / "usr/x.so.1").read_bytes(), b"\0/app/sha\1")
+            for bad in {"usr/y": {"a": "b"}}, {"usr/x.so.1": {"/app": "/"}}, {"usr/x.so.1": {"/usr": "/app"}}:
+                with self.assertRaises(d.Stop):
+                    d.replace(root, bad)
+
     def test_elf(self):
         self.assertIsNone(d.elf(Path(__file__)))
         need = d.elf(Path(sys.executable).resolve())
@@ -86,6 +98,17 @@ class Files(unittest.TestCase):
             f.chmod(0o755)
             out = subprocess.run([f, "one two", "$x"], capture_output=True, text=True).stdout
             self.assertEqual(out.splitlines(), [f"{app}/x", "-d", f"{app}/y", "one two", "$x"])
+
+    def test_out_of_the_sandbox(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / "info").write_text("[Instance]\napp-path=/x/a b\nother=1\n")
+            (t / "flatpak-spawn").write_text('#!/bin/sh\nfor a; do echo "$a"; done; cat\n')
+            (t / "c").write_text(d.START.format(outside=d.OUTSIDE.format(command="c"), env="", program="none", args="").replace("/.flatpak-info", str(t / "info")))
+            for f in "c", "flatpak-spawn":
+                (t / f).chmod(0o755)
+            out = subprocess.run([t / "c", "one two"], input="typed\n", env={"PATH": f"{t}:/usr/bin:/bin", "TERM": "xterm", "EDITOR": "my \"$x\" ed"}, capture_output=True, text=True).stdout
+            self.assertEqual(out.splitlines(), ["--host", '--env=EDITOR=my "$x" ed', "--env=TERM=xterm", "/x/a b/commands/c", "one two", "typed"])
 
 
 if __name__ == "__main__":

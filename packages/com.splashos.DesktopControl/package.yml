@@ -1,0 +1,14 @@
+kind: debian
+name: Desktop Control
+summary: Music and brightness from the terminal
+description: |
+  playerctl pauses and skips in any player, brightnessctl sets the brightness of the screen.
+packages: [playerctl, brightnessctl]
+commands: [playerctl, brightnessctl]
+system: true
+symbol: play
+category: Utility
+keywords: [media, play, pause, brightness]
+license: LGPL-3.0-or-later AND MIT
+url: https://github.com/altdesktop/playerctl
+color: ["#9141ac"]

@@ -1,0 +1,6 @@
+kicker: For the terminal
+title: Small Tools for Big Jobs
+summary: Rescue files, follow the news, make a disc, or let a cow say it
+text: photorec brings deleted photos back, Newsboat reads the news, lnav makes sense of logs, just remembers the commands of your project, and Terminal Fun has a train.
+color: "#613583"
+apps: [com.splashos.DataRecovery, com.splashos.Newsboat, com.splashos.Lnav, com.splashos.CommandRunner, com.splashos.FileManagers, com.splashos.Starship, com.splashos.Tldr, com.splashos.Fun]

@@ -1,0 +1,15 @@
+kind: debian
+name: Subversion
+summary: Work with Subversion repositories
+description: |
+  svn, for projects that keep their history on one server.
+packages: [subversion]
+commands: [svn, svnadmin, svnlook, svnversion]
+system: true
+remove: ["usr/lib/x86_64-linux-gnu/libsvn_auth_*"]     # the wallets of KDE and GNOME, with all of Qt
+symbol: svn
+category: Development
+keywords: [svn, version, control]
+license: Apache-2.0
+url: https://subversion.apache.org
+color: ["#809cc9"]

@@ -1,0 +1,14 @@
+kind: debian
+name: Performance Tools
+summary: What makes the computer slow, warm or thirsty
+description: |
+  powertop shows what uses the battery, iotop and iostat what is busy with the disk, mpstat and pidstat the processors; stress gives them work. Most need an administrator: pkexec powertop
+packages: [powertop, iotop-c, sysstat, stress]
+commands: [powertop, { iotop: iotop-c }, iostat, mpstat, pidstat, stress]
+system: true
+symbol: perf
+category: System
+keywords: [battery, power, disk, cpu, stress]
+license: GPL-2.0-only
+url: https://sysstat.github.io
+color: ["#a51d2d"]

@@ -1,0 +1,14 @@
+kind: debian
+name: Mosquitto Clients
+summary: Send and receive MQTT messages
+description: |
+  For smart home devices and sensors: listens to an MQTT server and sends to it.
+packages: [mosquitto-clients]
+commands: [mosquitto_pub, mosquitto_sub, mosquitto_rr]
+system: true
+symbol: mqtt
+category: Network
+keywords: [mqtt, iot, home automation]
+license: EPL-2.0
+url: https://mosquitto.org
+color: ["#3c5280"]

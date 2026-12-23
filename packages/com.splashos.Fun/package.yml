@@ -1,0 +1,13 @@
+kind: debian
+name: Terminal Fun
+summary: A cow, a train and the Matrix
+description: |
+  cmatrix rains letters, figlet writes large, cowsay speaks, fortune has wisdom and sl is what you get for mistyping ls.
+packages: [cmatrix, figlet, sl, cowsay, fortune-mod, fortunes-min, perl-base, libtext-charwidth-perl]
+commands: [cmatrix, { figlet: figlet-figlet }, sl, cowsay, fortune]
+symbol: "(oo)"
+category: Utility
+keywords: [matrix, ascii, art, joke]
+license: GPL-3.0-or-later
+url: https://github.com/abishekvashok/cmatrix
+color: ["#1bb91f"]

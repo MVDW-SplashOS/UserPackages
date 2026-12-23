@@ -1,0 +1,13 @@
+kind: debian
+name: just
+summary: Remember the commands of a project
+description: |
+  Put your commands in a justfile and run them by name: just build
+packages: [just]
+commands: [just]
+system: true
+category: Development
+keywords: [make, task, run, build]
+license: CC0-1.0
+url: https://just.systems
+color: ["#3d3846"]

@@ -1,0 +1,14 @@
+kind: debian
+name: Network Monitors
+summary: Traffic on your network, live
+description: |
+  nload and bmon draw the traffic, fping and arp-scan find who is there, iptraf-ng and ngrep look into it. The last four need an administrator.
+packages: [nload, bmon, fping, arp-scan, iptraf-ng, ngrep]
+commands: [nload, bmon, fping, arp-scan, iptraf-ng, ngrep]
+system: true
+symbol: net
+category: Network
+keywords: [bandwidth, traffic, ping, arp]
+license: GPL-2.0-or-later
+url: https://github.com/tgraf/bmon
+color: ["#1c71d8"]

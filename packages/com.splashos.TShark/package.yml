@@ -1,0 +1,13 @@
+kind: debian
+name: TShark
+summary: Wireshark for the terminal
+description: |
+  Captures network packets and explains them, field by field. To capture it needs an administrator: pkexec tshark
+packages: [tshark]
+commands: [tshark, capinfos, editcap, mergecap]
+system: true
+category: Network
+keywords: [wireshark, packet, capture, protocol]
+license: GPL-2.0-or-later
+url: https://www.wireshark.org
+color: ["#1679a7"]

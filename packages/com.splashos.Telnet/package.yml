@@ -1,0 +1,13 @@
+kind: debian
+name: Telnet and FTP
+summary: For devices that speak nothing newer
+description: |
+  The classic telnet and ftp. Neither encrypts what you send: use SSH where you can.
+packages: [inetutils-telnet, tnftp]
+commands: [{ telnet: inetutils-telnet }, { ftp: tnftp }]
+system: true
+category: Network
+keywords: [telnet, ftp, old, router]
+license: GPL-3.0-or-later AND BSD-2-Clause
+url: https://www.gnu.org/software/inetutils/
+color: ["#5e6c84"]

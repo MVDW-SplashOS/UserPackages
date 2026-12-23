@@ -1,0 +1,13 @@
+kind: debian
+name: Irssi
+summary: Chat on IRC
+description: |
+  An IRC client with windows, logs and themes.
+packages: [irssi]
+commands: [irssi]
+system: true
+category: Network
+keywords: [irc, chat]
+license: GPL-2.0-or-later
+url: https://irssi.org
+color: ["#3d3846"]

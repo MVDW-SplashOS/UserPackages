@@ -1,0 +1,14 @@
+kind: debian
+name: Binary Tools
+summary: Look at files byte by byte
+description: |
+  hexyl and xxd show bytes, hexedit changes them, patchelf changes where a program finds its libraries, ltrace shows the calls to them.
+packages: [ltrace, patchelf, hexedit, hexyl, xxd]
+commands: [ltrace, patchelf, hexedit, hexyl, xxd]
+system: true
+symbol: hex
+category: Development
+keywords: [hex, elf, binary, library]
+license: GPL-2.0-or-later
+url: https://github.com/NixOS/patchelf
+color: ["#63452c"]

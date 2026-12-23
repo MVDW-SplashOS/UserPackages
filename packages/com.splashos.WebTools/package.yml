@@ -1,0 +1,14 @@
+kind: debian
+name: Web Tools
+summary: Test, copy and talk to websites
+description: |
+  xh sends requests and shows the answer readably, httrack copies a site, ab measures how much a server can take, htpasswd makes password files.
+packages: [httrack, apache2-utils, xh]
+commands: [httrack, ab, htpasswd, xh]
+system: true
+symbol: http
+category: Network
+keywords: [http, api, website, benchmark, copy]
+license: GPL-3.0-or-later AND Apache-2.0 AND MIT
+url: https://www.httrack.com
+color: ["#26a269"]

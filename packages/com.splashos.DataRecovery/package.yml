@@ -1,0 +1,14 @@
+kind: debian
+name: Data Recovery
+summary: Get lost files and partitions back
+description: |
+  testdisk repairs partitions, photorec and foremost find deleted files, ddrescue copies a dying disk. Stop using the disk, and save what you find on another one.
+packages: [testdisk, gddrescue, foremost, extundelete]
+commands: [testdisk, photorec, ddrescue, foremost, extundelete]
+system: true
+symbol: rescue
+category: System
+keywords: [undelete, rescue, lost, photo]
+license: GPL-2.0-or-later
+url: https://www.cgsecurity.org
+color: ["#2a6fbb"]

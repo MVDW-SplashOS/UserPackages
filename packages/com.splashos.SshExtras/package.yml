@@ -1,0 +1,15 @@
+kind: debian
+name: SSH Extras
+summary: Tunnels that stay up, keys that are remembered
+description: |
+  autossh starts a connection again when it drops, keychain keeps one key agent for all terminals, sshpass gives a password from a script. Install SSH too.
+packages: [sshpass, autossh, keychain]
+commands: [sshpass, { autossh: lib/autossh/autossh }, keychain]
+system: true
+environment: { AUTOSSH_PATH: "$(command -v ssh)" }
+symbol: ssh+
+category: Network
+keywords: [ssh, tunnel, agent, password]
+license: GPL-2.0-or-later
+url: https://www.harding.motd.ca/autossh/
+color: ["#3584e4"]

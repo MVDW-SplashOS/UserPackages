@@ -1,0 +1,14 @@
+kind: debian
+name: Code Tools
+summary: Find your way in code, and tidy it
+description: |
+  ctags and cscope look things up, astyle and indent lay code out.
+packages: [universal-ctags, cscope, astyle, indent]
+commands: [{ ctags: ctags-universal }, cscope, astyle, indent]
+system: true
+symbol: ctags
+category: Development
+keywords: [ctags, format, c, style]
+license: GPL-2.0-or-later
+url: https://ctags.io
+color: ["#613583"]

@@ -1,0 +1,14 @@
+kind: debian
+name: System Views
+summary: Processes, folders and ping, made pretty
+description: |
+  procs is a clearer ps, dust shows which folder takes the space, gping draws ping as a graph.
+packages: [procs, du-dust, gping]
+commands: [procs, dust, gping]
+system: true
+symbol: procs
+category: System
+keywords: [process, disk, ping, graph]
+license: MIT AND Apache-2.0
+url: https://github.com/dalance/procs
+color: ["#2ec27e"]

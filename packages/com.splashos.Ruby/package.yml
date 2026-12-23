@@ -1,0 +1,12 @@
+kind: debian
+name: Ruby
+summary: Run and write Ruby programs
+description: |
+  The Ruby language with irb to try things out. gem install --user-install adds libraries written in Ruby itself.
+packages: [ruby, ruby3.3, ruby-rubygems, ruby-webrick, rake, ruby-net-telnet, ruby-xmlrpc, ruby-sdbm, ruby-csv]
+commands: [ruby, irb, gem, rake, erb]
+category: Development
+keywords: [language, programming, irb, gem]
+license: Ruby OR BSD-2-Clause
+url: https://www.ruby-lang.org
+color: ["#cc342d"]

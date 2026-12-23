@@ -1,0 +1,14 @@
+kind: debian
+name: Assemblers
+summary: Assembly for x86
+description: |
+  NASM and Yasm turn assembly into machine code, ndisasm goes the other way.
+packages: [nasm, yasm]
+commands: [nasm, ndisasm, yasm]
+system: true
+symbol: asm
+category: Development
+keywords: [assembly, x86, asm]
+license: BSD-2-Clause
+url: https://www.nasm.us
+color: ["#1a5fb4"]

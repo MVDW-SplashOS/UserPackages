@@ -1,0 +1,14 @@
+kind: debian
+name: Pass and pwgen
+summary: Passwords in files only you can open
+description: |
+  pass keeps each password in a file encrypted with your GPG key; pwgen makes new ones up.
+packages: [pass, pwgen, tree]
+commands: [pass, pwgen]
+system: true
+environment: { PATH: "@app@/bin:$PATH" }
+category: Utility
+keywords: [password, secret, gpg]
+license: GPL-2.0-or-later
+url: https://www.passwordstore.org
+color: ["#26a269"]

@@ -1,0 +1,15 @@
+kind: debian
+name: Calculators
+summary: Calculate and convert anything
+description: |
+  qalc understands "5 km + 3 miles to m" and equations; units converts between thousands of units.
+packages: [qalc, libqalculate-data, units]
+commands: [qalc, units]
+replace:     # it puts /usr/share together while it runs
+  "usr/lib/x86_64-linux-gnu/libqalculate.so.*": { "/usr/sha": "/app/sha" }
+symbol: "1+1"
+category: Office
+keywords: [calculate, convert, currency, math]
+license: GPL-2.0-or-later AND GPL-3.0-or-later
+url: https://qalculate.github.io
+color: ["#e66100"]

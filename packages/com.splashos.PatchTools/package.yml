@@ -1,0 +1,14 @@
+kind: debian
+name: Patch Tools
+summary: Look into patches and change them
+description: |
+  diffstat counts, lsdiff and filterdiff pick, interdiff compares two patches, colordiff gives them color and wiggle applies what does not fit.
+packages: [diffstat, patchutils, colordiff, wiggle]
+commands: [diffstat, filterdiff, lsdiff, interdiff, combinediff, colordiff, wiggle]
+system: true
+symbol: diff
+category: Development
+keywords: [diff, patch, compare]
+license: GPL-2.0-or-later
+url: http://cyberelk.net/tim/software/patchutils/
+color: ["#5fb04a"]

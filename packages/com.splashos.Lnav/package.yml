@@ -1,0 +1,13 @@
+kind: debian
+name: lnav
+summary: Read log files with ease
+description: |
+  Puts logs together by time, colors errors, and searches with SQL.
+packages: [lnav]
+commands: [lnav]
+system: true
+category: System
+keywords: [log, journal, search]
+license: BSD-2-Clause
+url: https://lnav.org
+color: ["#26364d"]

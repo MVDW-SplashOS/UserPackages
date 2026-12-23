@@ -1,0 +1,14 @@
+kind: debian
+name: Disc Tools
+summary: CDs, DVDs and ISO files
+description: |
+  xorriso and genisoimage make ISO files, wodim and growisofs burn discs, cdparanoia copies music CDs.
+packages: [xorriso, wodim, genisoimage, cdparanoia, growisofs]
+commands: [xorriso, xorrisofs, wodim, genisoimage, isoinfo, cdparanoia, growisofs]
+system: true
+symbol: iso
+category: AudioVideo
+keywords: [cd, dvd, iso, burn]
+license: GPL-3.0-or-later AND GPL-2.0-only
+url: https://www.gnu.org/software/xorriso/
+color: ["#813d9c"]

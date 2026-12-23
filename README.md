@@ -65,7 +65,7 @@ license: MIT
 
 Without `system` it runs in the sandbox, sees your files and the network, and can have `permissions` like a `tweak`. The path `/usr/share/x` inside its files becomes `/app/share/x` if the package has it. With `system: true` it runs on SplashOS itself. That is for what is useless in a sandbox: it shows processes or devices, starts other programs, or edits files of the system. It then has the permission to talk to `org.freedesktop.Flatpak`, which says the same, and the Store shows that. Paths are not changed there: give the program its data with `environment` or `arguments`. For what needs an administrator: `pkexec tcpdump`.
 
-`remove` takes files out (`usr/share/x`), `symbol` is the text on the icon, `files/` goes into the app as it is. The code is `tools/debian.py`, `tests/test_debian.py` tests it without a network.
+`remove` takes files out (`usr/share/x`), `replace: { "usr/lib/*/libx.so.*": { "/usr/sha": "/app/sha" } }` changes text in them to other text of the same length, `symbol` is the text on the icon, `files/` goes into the app as it is. The code is `tools/debian.py`, `tests/test_debian.py` tests it without a network.
 
 `branch: stable` is the default for all kinds.
 

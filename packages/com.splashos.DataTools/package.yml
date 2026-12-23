@@ -1,0 +1,14 @@
+kind: debian
+name: Data Tools
+summary: Work with CSV, JSON, YAML and TOML
+description: |
+  mlr is awk, sort and join for tables with names, dasel reads and changes any of the formats, gron makes JSON searchable.
+packages: [miller, dasel, gron]
+commands: [mlr, dasel, gron]
+system: true
+symbol: csv
+category: Development
+keywords: [csv, json, yaml, table]
+license: BSD-2-Clause AND MIT
+url: https://miller.readthedocs.io
+color: ["#2190a4"]

@@ -1,0 +1,14 @@
+kind: debian
+name: File Managers
+summary: Walk through your folders with the keyboard
+description: |
+  nnn is tiny and fast, vifm has the keys of vi and two panes, broot shows a tree you search while you type.
+packages: [nnn, vifm, broot]
+commands: [nnn, vifm, broot]
+system: true
+symbol: files
+category: Utility
+keywords: [files, browse, folders]
+license: BSD-2-Clause AND GPL-2.0-or-later AND MIT
+url: https://github.com/jarun/nnn
+color: ["#1a7fa0"]

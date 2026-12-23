@@ -1,0 +1,15 @@
+kind: debian
+name: Electronics Tools
+summary: Program chips and talk to boards
+description: |
+  avrdude for Arduino and AVR, openocd and st-flash for ARM, dfu-util and flashrom for firmware, picocom and minicom for a serial port.
+packages: [avrdude, openocd, dfu-util, stlink-tools, flashrom, picocom, minicom]
+commands: [avrdude, openocd, dfu-util, st-info, st-flash, flashrom, picocom, minicom]
+system: true
+symbol: chip
+arguments: { avrdude: ["-C", "@app@/etc/avrdude.conf"], openocd: ["-s", "@app@/share/openocd/scripts"] }
+category: Development
+keywords: [arduino, avr, stm32, serial, firmware]
+license: GPL-2.0-or-later
+url: https://openocd.org
+color: ["#00878a"]

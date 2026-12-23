@@ -1,0 +1,13 @@
+kind: debian
+name: Gnuplot
+summary: Plot numbers and formulas
+description: |
+  Draws graphs of data and functions to PNG, SVG, PDF or right in the terminal.
+packages: [gnuplot-nox]
+commands: [{ gnuplot: gnuplot-nox }]
+symbol: plot
+category: Graphics
+keywords: [plot, graph, chart, data]
+license: gnuplot
+url: http://www.gnuplot.info
+color: ["#c88800"]

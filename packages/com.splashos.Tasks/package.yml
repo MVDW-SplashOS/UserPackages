@@ -1,0 +1,14 @@
+kind: debian
+name: Tasks and Calendar
+summary: Your to-dos and appointments
+description: |
+  task keeps a list with projects, dates and priorities; calcurse is a calendar.
+packages: [taskwarrior, calcurse]
+commands: [task, calcurse]
+system: true
+symbol: todo
+category: Office
+keywords: [todo, calendar, agenda, planning]
+license: MIT AND BSD-2-Clause
+url: https://taskwarrior.org
+color: ["#3584e4"]

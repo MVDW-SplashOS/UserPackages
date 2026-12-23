@@ -1,0 +1,12 @@
+kind: debian
+name: Cppcheck
+summary: Finds mistakes in C and C++
+description: |
+  Looks for bugs the compiler does not see: memory that is never freed, reading past the end, variables without a value.
+packages: [cppcheck]
+commands: [cppcheck]
+category: Development
+keywords: [lint, analyze, bugs, code]
+license: GPL-3.0-or-later
+url: https://cppcheck.sourceforge.io
+color: ["#4a6785"]

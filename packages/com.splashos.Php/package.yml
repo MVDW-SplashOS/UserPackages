@@ -1,0 +1,13 @@
+kind: debian
+name: PHP
+summary: Run and write PHP programs
+description: |
+  The PHP language, with a web server to try your site: php -S localhost:8000
+packages: [php8.4-cli, php8.4-common, php8.4-opcache, php8.4-readline, php8.4-curl, php8.4-mbstring, php8.4-xml, php8.4-sqlite3, php8.4-zip]
+commands: [{ php: php8.4 }]
+environment: { PHP_INI_SCAN_DIR: /app/etc/php.d }     # Debian makes this folder when it installs
+category: Development
+keywords: [language, programming, web]
+license: PHP-3.01
+url: https://www.php.net
+color: ["#777bb3"]

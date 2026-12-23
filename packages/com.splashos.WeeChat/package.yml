@@ -1,0 +1,13 @@
+kind: debian
+name: WeeChat
+summary: A chat client that can be anything
+description: |
+  A fast IRC client with mouse support, a relay and plugins.
+packages: [weechat-curses, weechat-plugins]
+commands: [{ weechat: weechat-curses }]
+system: true
+category: Network
+keywords: [irc, chat, relay]
+license: GPL-3.0-or-later
+url: https://weechat.org
+color: ["#4a6fa5"]

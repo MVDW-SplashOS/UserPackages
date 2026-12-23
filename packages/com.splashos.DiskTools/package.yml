@@ -1,0 +1,14 @@
+kind: debian
+name: Disk Tools
+summary: Divide disks, and erase them for good
+description: |
+  parted and gdisk change partitions, nwipe erases a disk. They need an administrator and can destroy your files: look twice at the name of the disk.
+packages: [parted, gdisk, nwipe]
+commands: [parted, gdisk, sgdisk, cgdisk, nwipe]
+system: true
+symbol: disk
+category: System
+keywords: [partition, gpt, wipe, format]
+license: GPL-3.0-or-later AND GPL-2.0-or-later
+url: https://www.gnu.org/software/parted/
+color: ["#865e3c"]
