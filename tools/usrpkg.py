@@ -215,6 +215,7 @@ class Repo:
     def __init__(self, path):
         self.path = Path(path)
         shutil.rmtree(self.path, ignore_errors=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         run("ostree", "init", "--mode=archive-z2", f"--repo={self.path}")
 
     def objects(self):
