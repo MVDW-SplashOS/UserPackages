@@ -1,0 +1,13 @@
+kind: debian
+name: direnv
+summary: Settings that belong to a folder
+description: |
+  Sets environment variables when you enter a folder with an .envrc and takes them back when you leave. Add this to ~/.bashrc: eval "$(direnv hook bash)"
+packages: [direnv]
+commands: [direnv]
+system: true
+category: Development
+keywords: [environment, project, shell]
+license: MIT
+url: https://direnv.net
+color: ["#c88800"]

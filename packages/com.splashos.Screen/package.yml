@@ -1,0 +1,13 @@
+kind: debian
+name: GNU Screen
+summary: Terminals that stay when you leave
+description: |
+  Keeps programs going when the window or the connection closes. Go back with: screen -r
+packages: [screen]
+commands: [screen]
+system: true
+category: System
+keywords: [terminal, multiplexer, session]
+license: GPL-3.0-or-later
+url: https://www.gnu.org/software/screen/
+color: ["#4a6fa5"]

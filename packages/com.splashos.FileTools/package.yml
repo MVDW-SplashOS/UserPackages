@@ -1,0 +1,14 @@
+kind: debian
+name: File Tools
+summary: Small tools for files and pipes
+description: |
+  dos2unix changes line ends, pv shows progress, qrencode makes QR codes, wdiff compares words, sponge writes back to the file it was read from.
+packages: [dos2unix, pv, qrencode, wdiff, moreutils, file]
+commands: [dos2unix, unix2dos, pv, qrencode, wdiff, sponge, isutf8, ifne]
+system: true
+symbol: pv
+category: Utility
+keywords: [convert, progress, qr, text]
+license: GPL-2.0-or-later
+url: https://dos2unix.sourceforge.io
+color: ["#5e6c84"]

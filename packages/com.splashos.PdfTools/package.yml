@@ -1,0 +1,13 @@
+kind: debian
+name: PDF Tools
+summary: Read, split and join PDF files
+description: |
+  pdftotext takes out the text, pdfimages the pictures; pdfunite and qpdf join, split and protect files.
+packages: [poppler-utils, qpdf, poppler-data]
+commands: [pdftotext, pdfinfo, pdftoppm, pdfimages, pdfunite, pdfseparate, pdffonts, qpdf]
+symbol: pdf
+category: Office
+keywords: [pdf, text, merge, split]
+license: GPL-2.0-or-later
+url: https://poppler.freedesktop.org
+color: ["#c01c28"]

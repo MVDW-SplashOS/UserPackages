@@ -1,0 +1,13 @@
+kind: debian
+name: Image Tools
+summary: Make pictures smaller, or show them in the terminal
+description: |
+  optipng, pngquant, jpegoptim, gifsicle and cwebp make pictures smaller; chafa shows them in the terminal.
+packages: [webp, optipng, pngquant, jpegoptim, gifsicle, chafa]
+commands: [cwebp, dwebp, optipng, pngquant, jpegoptim, gifsicle, chafa]
+symbol: png
+category: Graphics
+keywords: [png, jpeg, webp, gif, compress]
+license: GPL-2.0-or-later AND BSD-3-Clause
+url: https://pngquant.org
+color: ["#813d9c"]

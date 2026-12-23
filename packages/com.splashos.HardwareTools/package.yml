@@ -1,0 +1,15 @@
+kind: debian
+name: Hardware Tools
+summary: What is in and on your computer
+description: |
+  lspci and lsusb list the devices, lshw and dmidecode tell about the whole computer. For all details use pkexec.
+packages: [pciutils, usbutils, lshw, dmidecode, i2c-tools]
+commands: [lspci, setpci, lsusb, lshw, dmidecode, i2cdetect]
+system: true
+symbol: lspci
+arguments: { lspci: ["-i", "@app@/share/misc/pci.ids"] }
+category: System
+keywords: [pci, usb, device, bios]
+license: GPL-2.0-or-later
+url: https://mj.ucw.cz/sw/pciutils/
+color: ["#5e5c64"]

@@ -1,0 +1,14 @@
+kind: debian
+name: aria2
+summary: Download faster, from several places at once
+description: |
+  Downloads over HTTP, FTP, BitTorrent and Metalink with several connections.
+packages: [aria2]
+commands: [aria2c]
+system: true
+arguments: { aria2c: ["--ca-certificate=${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}"] }
+category: Network
+keywords: [download, torrent, metalink]
+license: GPL-2.0-or-later
+url: https://aria2.github.io
+color: ["#1a5fb4"]

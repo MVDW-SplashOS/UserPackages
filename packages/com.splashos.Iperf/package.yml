@@ -1,0 +1,13 @@
+kind: debian
+name: iPerf
+summary: Measure the speed of your network
+description: |
+  Measures how fast data goes from one computer to another. Run iperf3 on both.
+packages: [iperf3]
+commands: [iperf3]
+system: true
+category: Network
+keywords: [speed, bandwidth, benchmark]
+license: BSD-3-Clause
+url: https://software.es.net/iperf/
+color: ["#2ec27e"]

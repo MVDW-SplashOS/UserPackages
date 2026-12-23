@@ -1,0 +1,13 @@
+kind: debian
+name: entr
+summary: Run a command when files change
+description: |
+  entr runs a command again when one of the files on its input changes; inotifywait waits for a change.
+packages: [entr, inotify-tools]
+commands: [entr, inotifywait, inotifywatch]
+system: true
+category: Development
+keywords: [watch, change, run]
+license: ISC
+url: https://eradman.com/entrproject/
+color: ["#7a5fb0"]

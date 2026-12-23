@@ -17,6 +17,8 @@ from pathlib import Path
 import yaml
 from gi.repository import GLib
 
+import debian
+
 TOP = Path(__file__).resolve().parent.parent
 FLATHUB = os.environ.get("USRPKG_FLATHUB", "https://dl.flathub.org/repo")
 FLATHUB_REPO = "https://dl.flathub.org/repo/flathub.flatpakrepo"
@@ -32,8 +34,9 @@ ENTRY = "(s(taya{sv}))"
 COMMIT = "(a{sv}aya(say)sstayay)"
 DIRTREE = "(a(say)a(sayay))"
 # built from what is here, so nothing of Flathub's is below it
-OURS = ("own", "tools")
+OURS = ("own", "tools", "debian")
 COMMAND = re.compile(r"[A-Za-z0-9][A-Za-z0-9+._-]*")
+CATEGORIES = ("Utility", "Network", "System", "Development", "Office", "AudioVideo", "Graphics")
 ID = re.compile(r"[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*){2,}")
 
 
@@ -102,10 +105,12 @@ def package(d):
         "patch": {"note", "patches", "branch", "manifest"},
         "tweak": {"note", "overlay", "remove", "permissions", "branch"},
         "tools": {"name", "summary", "description", "extension", "commands", "keywords", "license", "url", "color", "branch"},
+        "debian": {"name", "summary", "description", "packages", "commands", "system", "environment", "arguments", "remove", "permissions",
+                   "category", "symbol", "keywords", "license", "url", "color", "branch"},
     }
     kind = p.get("kind")
     if kind not in allowed:
-        raise Wrong(f"{d.name}: kind must be own, patch, tweak or tools")
+        raise Wrong(f"{d.name}: kind must be own, patch, tweak, tools or debian")
     odd = set(p) - allowed[kind] - {"kind", "id", "dir"}
     if odd:
         raise Wrong(f"{d.name}: a {kind} package has no {', '.join(sorted(odd))}")
@@ -125,6 +130,20 @@ def package(d):
             if not (d / f"{size}.png").is_file():
                 raise Wrong(f"{d.name}: {size}.png is missing")
         toolfiles(p)
+    elif kind == "debian":
+        for k in ("name", "summary", "description", "packages", "commands", "license"):
+            if not p.get(k):
+                raise Wrong(f"{d.name}: {k} is missing")
+        for c in debian.commands(p):
+            if not COMMAND.fullmatch(c):
+                raise Wrong(f"{d.name}: {c!r} cannot be a command")
+        if odd := set(p.get("arguments") or {}) - set(debian.commands(p)):
+            raise Wrong(f"{d.name}: arguments for {', '.join(map(str, odd))}, which is not a command")
+        if p.get("category", "Utility") not in CATEGORIES:
+            raise Wrong(f"{d.name}: category must be one of {', '.join(CATEGORIES)}")
+        if p.get("system") and p.get("permissions"):
+            raise Wrong(f"{d.name}: with system it has no sandbox, so no permissions")
+        debianfiles(p)
     else:
         if not str(p.get("note") or "").strip():
             raise Wrong(f"{d.name}: say in note what is different from Flathub's; the Store shows it")
@@ -393,6 +412,45 @@ exec "${0##*/}" "$@"
 """
 
 
+def component(p, commands):
+    """The entry in the catalogue of a package for the terminal."""
+    c = ET.Element("component", type="console-application")
+
+    def add(tag, text=None, to=c, **a):
+        e = ET.SubElement(to, tag, {k.rstrip("_"): v for k, v in a.items()})
+        e.text = text
+        return e
+    add("id", p["id"])
+    add("name", p["name"])
+    add("summary", p["summary"])
+    text = add("description")
+    for part in str(p["description"]).strip().split("\n\n"):
+        add("p", " ".join(part.split()), text)
+    add("name", "SplashOS", add("developer", id="com.splashos"))
+    add("metadata_license", "CC0-1.0")
+    add("project_license", p["license"])
+    if p.get("url"):
+        add("url", p["url"], type="homepage")
+    for size in ("64", "128"):
+        add("icon", f"{p['id']}.png", type="cached", width=size, height=size)
+    kinds = add("categories")
+    add("category", p.get("category", "Development" if p["kind"] == "tools" else "Utility"), kinds)
+    add("category", "ConsoleOnly", kinds)
+    words = add("keywords")
+    for w in ["terminal", "command line", *(p.get("keywords") or [])]:
+        add("keyword", w, words)
+    has = add("provides")
+    for x in commands:
+        add("binary", x, has)
+    if p.get("color"):
+        for scheme, color in zip(("light", "dark"), p["color"]):
+            add("color", color, c.find("branding") if c.find("branding") is not None else add("branding"), type="primary", scheme_preference=scheme)
+    add("content_rating", type="oars-1.1")
+    root = ET.Element("components", version="0.8")
+    root.append(c)
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
 def toolfiles(p):
     """metadata, catalogue entry and the files of a `tools` package."""
     ext = p.get("extension")
@@ -424,53 +482,97 @@ commands={"".join(f"{c};" for c in p["commands"])}
 """
     if ext:
         metadata += f"\n[Extension org.freedesktop.Sdk.Extension.{ext}]\ndirectory=sdk/{ext}\nversion={SDK}\n"
-    c = ET.Element("component", type="console-application")
-
-    def add(tag, text=None, to=c, **a):
-        e = ET.SubElement(to, tag, {k.rstrip("_"): v for k, v in a.items()})
-        e.text = text
-        return e
-    add("id", p["id"])
-    add("name", p["name"])
-    add("summary", p["summary"])
-    text = add("description")
-    for part in str(p["description"]).strip().split("\n\n"):
-        add("p", " ".join(part.split()), text)
-    add("name", "SplashOS", add("developer", id="com.splashos"))
-    add("metadata_license", "CC0-1.0")
-    add("project_license", p["license"])
-    if p.get("url"):
-        add("url", p["url"], type="homepage")
-    for size in ("64", "128"):
-        add("icon", f"{p['id']}.png", type="cached", width=size, height=size)
-    kinds = add("categories")
-    add("category", "Development", kinds)
-    add("category", "ConsoleOnly", kinds)
-    words = add("keywords")
-    for w in ["terminal", "command line", *(p.get("keywords") or [])]:
-        add("keyword", w, words)
-    has = add("provides")
-    for x in p["commands"]:
-        add("binary", x, has)
-    if p.get("color"):
-        for scheme, color in zip(("light", "dark"), p["color"]):
-            add("color", color, c.find("branding") if c.find("branding") is not None else add("branding"), type="primary", scheme_preference=scheme)
-    add("content_rating", type="oars-1.1")
-    root = ET.Element("components", version="0.8")
-    root.append(c)
-    return metadata, ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    return metadata, component(p, p["commands"])
 
 
-def tools(p, up, work, key):
-    metadata, xml = toolfiles(p)
+DEBIAN_RUNTIME = "26.08"
+
+
+def debianfiles(p):
+    """metadata and catalogue entry of a `debian` package."""
+    names = list(debian.commands(p))
+    runtime = f"org.freedesktop.Platform/{ARCH}/{DEBIAN_RUNTIME}"
+    system = p.get("system")
+    metadata = f"""[Application]
+name={p['id']}
+runtime={runtime}
+sdk=org.freedesktop.Sdk/{ARCH}/{DEBIAN_RUNTIME}
+command={names[0]}
+
+[Context]
+shared=network;
+sockets=ssh-auth;
+filesystems=host;/tmp;
+
+[Environment]
+PATH=/app/commands:/app/bin:/usr/bin
+TERMINFO_DIRS=/usr/share/terminfo:/run/host/usr/share/terminfo
+
+[X-SplashOS]
+commands={"".join(f"{c};" for c in names)}
+"""
+    if system:
+        # this permission is that of running anything: flatpak and the Store
+        # say so, and the commands trigger does not go without it
+        metadata += "unsandboxed=true\n\n[Session Bus Policy]\norg.freedesktop.Flatpak=talk\n"
+    elif p.get("permissions"):
+        metadata = perms(p["permissions"], metadata)
+    return metadata, component(p, names)
+
+
+ICON = """<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{0}"/><stop offset="1" stop-color="{1}"/></linearGradient></defs>
+  <rect x="8" y="10" width="112" height="112" rx="26" opacity=".18"/>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="url(#g)"/>
+  <rect x="8.75" y="8.75" width="110.5" height="110.5" rx="25.25" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.5"/>
+  <text x="64" y="70" text-anchor="middle" font-family="Cantarell, DejaVu Sans" font-weight="800" font-size="{2}" fill="#fff">{3}</text>
+  <path d="M42 86l8 7-8 7M58 100h26" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+</svg>"""
+
+
+def icon(p, folder):
+    """A tile with the command on it. The first color of the package, darker below."""
+    word = str(p.get("symbol") or next(iter(debian.commands(p))))
+    top = (p.get("color") or ["#5e6c84"])[-1]
+    low = "#" + "".join(f"{int(int(top[i:i + 2], 16) * .62):02x}" for i in (1, 3, 5))
+    svg = ICON.format(top, low, min(40, int(150 / max(3, len(word)))), word)
+    for size in (64, 128):
+        subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "-o", folder / f"{size}.png"], input=svg.encode(), check=True)
+
+
+def fromdebian(p, up, work, key):
+    metadata, xml = debianfiles(p)
     app, repo = work / "app", Repo(work / "repo")
+    files = app / "files"
+    try:
+        used = debian.assemble(p, files, work.parent / "debs", work)
+    except debian.Stop as e:
+        raise Wrong(str(e))
+    say(f"{p['id']}: libraries from {', '.join(used) or 'nowhere'}")
+    if (p["dir"] / "files").is_dir():
+        shutil.copytree(p["dir"] / "files", files, dirs_exist_ok=True)
+    icon(p, work)
+    export(p, metadata, xml, app, repo, work, key)
+    return repo, set()
+
+
+def export(p, metadata, xml, app, repo, icons, key):
+    """The catalogue entry with its icons, and the lot into the repository."""
     info = app / "files/share/app-info"
     (info / "xmls").mkdir(parents=True)
     (info / f"xmls/{p['id']}.xml.gz").write_bytes(gzip.compress(xml, mtime=0))
     for size in (64, 128):
         (info / f"icons/flatpak/{size}x{size}").mkdir(parents=True)
-        shutil.copy(p["dir"] / f"{size}.png", info / f"icons/flatpak/{size}x{size}/{p['id']}.png")
+        shutil.copy(icons / f"{size}.png", info / f"icons/flatpak/{size}x{size}/{p['id']}.png")
     (app / "export").mkdir()
+    (app / "metadata").write_text(metadata)
+    run("flatpak", "build-export", "--disable-sandbox", f"--arch={ARCH}", *sign_args(key), repo.path, app, p["branch"])
+
+
+def tools(p, up, work, key):
+    metadata, xml = toolfiles(p)
+    app, repo = work / "app", Repo(work / "repo")
+    (app / "files").mkdir(parents=True)
     (app / "files/etc").mkdir()
     # npm install -g must not write to the app
     (app / "files/etc/npmrc").write_text("prefix=${HOME}/.local\n")
@@ -485,8 +587,7 @@ def tools(p, up, work, key):
     for c in ["bash", *p["commands"]]:
         if not (app / "files/bin" / c).exists():
             (app / "files/bin" / c).symlink_to(".start")
-    (app / "metadata").write_text(metadata)
-    run("flatpak", "build-export", "--disable-sandbox", f"--arch={ARCH}", *sign_args(key), repo.path, app, p["branch"])
+    export(p, metadata, xml, app, repo, p["dir"], key)
     return repo, set()
 
 
@@ -495,6 +596,12 @@ def source(p):
     f = fingerprint(p["dir"])
     if p["kind"] == "tools":
         f += hashlib.sha256(b"".join(x if isinstance(x, bytes) else x.encode() for x in (*toolfiles(p), STARTER))).hexdigest()
+    if p["kind"] == "debian":
+        try:
+            made = [*debianfiles(p), ICON, debian.versions(p["packages"]), (TOP / "tools/debian.py").read_text()]
+        except debian.Stop as e:
+            raise Wrong(f"{p['id']}: {e}")
+        f += hashlib.sha256(b"".join(x if isinstance(x, bytes) else x.encode() for x in made)).hexdigest()
     return f
 
 
@@ -556,7 +663,7 @@ def build(p, up, state, out, work, key):
     say(f"building {p['id']} ({p['kind']})")
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    repo, theirs = {"own": own, "patch": patch, "tweak": tweak, "tools": tools}[p["kind"]](p, up, work, key)
+    repo, theirs = {"own": own, "patch": patch, "tweak": tweak, "tools": tools, "debian": fromdebian}[p["kind"]](p, up, work, key)
     home = state / p["id"]
     before = json.loads((home / "entry.json").read_text()) if (home / "entry.json").is_file() else None
     shutil.rmtree(home, ignore_errors=True)
@@ -564,7 +671,10 @@ def build(p, up, state, out, work, key):
     if p["kind"] == "tweak":
         found = [repo.entry]
     else:
-        run("flatpak", "build-update-repo", "--generate-static-deltas", *sign_args(key), repo.path)
+        # a delta is a second copy on the server: for a few large files it does
+        # not help enough
+        few = p["kind"] == "debian" and len(repo.objects()) < 500
+        run("flatpak", "build-update-repo", *([] if few else ["--generate-static-deltas"]), *sign_args(key), repo.path)
         found = entries(repo)
         icons = work / "appstream"
         run("ostree", f"--repo={repo.path}", "checkout", "--user-mode", f"appstream2/{ARCH}", icons)
@@ -770,7 +880,11 @@ def sync(a):
         if p["kind"] not in OURS and not up.commit(f"app/{p['id']}/{ARCH}/{p['branch']}"):
             failed.append(f"{p['id']}: Flathub has no such app")
             continue
-        why = stale(p, up, state)
+        try:
+            why = stale(p, up, state)
+        except Wrong as e:
+            failed.append(str(e))
+            continue
         if not why:
             continue
         say(f"{p['id']}: {why}")

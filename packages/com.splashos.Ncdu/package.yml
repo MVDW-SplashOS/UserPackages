@@ -1,0 +1,13 @@
+kind: debian
+name: ncdu
+summary: Find out what fills the disk
+description: |
+  Shows how large folders are, the largest first, and can delete them.
+packages: [ncdu]
+commands: [ncdu]
+system: true
+category: System
+keywords: [disk, space, usage]
+license: MIT
+url: https://dev.yorhel.nl/ncdu
+color: ["#e66100"]

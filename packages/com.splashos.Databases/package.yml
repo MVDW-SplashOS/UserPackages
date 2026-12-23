@@ -1,0 +1,14 @@
+kind: debian
+name: Database Clients
+summary: Talk to PostgreSQL, MariaDB and Redis
+description: |
+  psql, mariadb and redis-cli, and the tools that save a database to a file.
+packages: [postgresql-client-17, redis-tools, mariadb-client-core, mariadb-client]
+commands: [{ psql: lib/postgresql/17/bin/psql }, { pg_dump: lib/postgresql/17/bin/pg_dump }, { pg_restore: lib/postgresql/17/bin/pg_restore }, redis-cli, mariadb, mariadb-dump]
+system: true
+symbol: sql
+category: Development
+keywords: [postgresql, mysql, mariadb, redis, sql]
+license: PostgreSQL AND BSD-3-Clause AND GPL-2.0-only
+url: https://www.postgresql.org
+color: ["#336791"]

@@ -1,0 +1,13 @@
+kind: debian
+name: socat
+summary: Connect anything to anything
+description: |
+  Passes data between two of: files, programs, serial ports, TCP, UDP, Unix and TLS sockets.
+packages: [socat]
+commands: [socat]
+system: true
+category: Network
+keywords: [tcp, serial, relay, socket]
+license: GPL-2.0-only
+url: http://www.dest-unreach.org/socat/
+color: ["#6b5b95"]

@@ -1,0 +1,14 @@
+kind: debian
+name: Wget
+summary: Download files from the web
+description: |
+  Downloads files and whole websites, and goes on where it stopped.
+packages: [wget]
+commands: [wget]
+system: true
+arguments: { wget: ["--ca-certificate=${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}"] }
+category: Network
+keywords: [download, http]
+license: GPL-3.0-or-later
+url: https://www.gnu.org/software/wget/
+color: ["#26a269"]

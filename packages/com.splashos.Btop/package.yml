@@ -1,0 +1,13 @@
+kind: debian
+name: btop
+summary: Processor, memory, disks and network in graphs
+description: |
+  A monitor with graphs, mouse support and themes.
+packages: [btop]
+commands: [btop]
+system: true
+category: System
+keywords: [process, cpu, network, monitor]
+license: Apache-2.0
+url: https://github.com/aristocratos/btop
+color: ["#a51d2d"]

@@ -1,0 +1,14 @@
+kind: debian
+name: XMLStarlet
+summary: Read and change XML
+description: |
+  Selects, edits, checks and formats XML.
+packages: [xmlstarlet]
+commands: [xmlstarlet]
+system: true
+symbol: xml
+category: Development
+keywords: [xml, xpath, query]
+license: MIT
+url: https://xmlstar.sourceforge.net
+color: ["#a2734c"]

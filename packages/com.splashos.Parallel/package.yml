@@ -1,0 +1,13 @@
+kind: debian
+name: GNU Parallel
+summary: Run a command for many files at once
+description: |
+  Starts jobs next to each other, as many as there are processors.
+packages: [parallel]
+commands: [parallel]
+system: true
+category: Utility
+keywords: [jobs, xargs, run]
+license: GPL-3.0-or-later
+url: https://www.gnu.org/software/parallel/
+color: ["#9a3b26"]

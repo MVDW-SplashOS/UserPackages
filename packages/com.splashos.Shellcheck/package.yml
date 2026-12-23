@@ -1,0 +1,14 @@
+kind: debian
+name: ShellCheck
+summary: Finds mistakes in shell scripts
+description: |
+  Says what is wrong in a shell script, why, and how to mend it.
+packages: [shellcheck]
+commands: [shellcheck]
+system: true
+symbol: "sh?"
+category: Development
+keywords: [shell, script, lint, bash]
+license: GPL-3.0-or-later
+url: https://www.shellcheck.net
+color: ["#26a269"]

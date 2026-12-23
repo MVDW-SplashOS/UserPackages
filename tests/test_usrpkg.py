@@ -54,9 +54,28 @@ class Descriptions(unittest.TestCase):
         self.assertEqual([b.text for b in c.iter("p")], ["one <b>", "two"])
         self.assertEqual(len(c.findall("branding")), 1)
 
+    DEBIAN = "kind: debian\nname: T\nsummary: s\ndescription: d\nlicense: MIT\npackages: [t]\ncommands: [tt, {fd: fdfind}, {x: lib/x/x}]\n"
+
+    def test_debian(self):
+        self.wrong({"package.yml": "kind: debian"}, "name is missing")
+        self.wrong({"package.yml": self.DEBIAN + "arguments: {nt: [a]}"}, "not a command")
+        self.wrong({"package.yml": self.DEBIAN + "category: Games"}, "category must be")
+        self.wrong({"package.yml": self.DEBIAN + "system: true\npermissions: {shared: ['!network']}"}, "no permissions")
+        p = u.package(folder({"package.yml": self.DEBIAN + "permissions: {shared: ['!network']}"}))
+        self.assertEqual(u.debian.commands(p), {"tt": "bin/tt", "fd": "bin/fdfind", "x": "lib/x/x"})
+        metadata, xml = u.debianfiles(p)
+        self.assertIn("commands=tt;fd;x;", metadata)
+        self.assertNotIn("network", metadata)
+        self.assertNotIn("org.freedesktop.Flatpak", metadata)
+        self.assertIn(b"<category>Utility</category>", xml)
+        metadata, _ = u.debianfiles(u.package(folder({"package.yml": self.DEBIAN + "system: true"})))
+        # the one is never without the other: the permission is what people see
+        self.assertIn("unsandboxed=true", metadata)
+        self.assertIn("org.freedesktop.Flatpak=talk", metadata)
+
     def test_packages_are_right(self):
         # with commands that are not in two of them
-        seen = [c for p in u.packages() if p["kind"] == "tools" for c in p["commands"]]
+        seen = [c for p in u.packages() if p["kind"] in ("tools", "debian") for c in (p["commands"] if p["kind"] == "tools" else u.debian.commands(p))]
         self.assertEqual(sorted(seen), sorted(set(seen)))
 
     def test_fingerprint(self):

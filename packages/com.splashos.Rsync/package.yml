@@ -1,0 +1,13 @@
+kind: debian
+name: rsync
+summary: Copy folders, sending only what changed
+description: |
+  Keeps two folders the same, on this computer or over SSH.
+packages: [rsync]
+commands: [rsync]
+system: true
+category: Network
+keywords: [copy, backup, sync, remote]
+license: GPL-3.0-or-later
+url: https://rsync.samba.org
+color: ["#2a7ab8"]

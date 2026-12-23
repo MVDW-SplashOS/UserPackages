@@ -47,6 +47,26 @@ What you build has the folders of its libraries in it (an rpath: `~/.local/share
 
 Every installed extension is there for all of them: `make` from `com.splashos.Gcc` finds `cargo` when Rust is installed too. They see your files, as a compiler must. A new SDK is one line in `tools/usrpkg.py`; `tests/tools.sh` then tries every command.
 
+**`kind: debian`**: a program for the terminal out of Debian's stable release, with the libraries it needs. Nothing is compiled. Debian's signature is checked, and when Debian has a newer version, for a security fix say, the package is made again by itself.
+
+```yaml
+kind: debian
+name: fd
+summary: Find files by name
+description: A simple and fast find.
+packages: [fd-find]                    # and what they need
+commands: [{ fd: fdfind }]             # or just [tree]; { 7z: lib/7zip/7z } is /usr/lib/7zip/7z
+system: true                           # runs outside of the sandbox, see below
+environment: { FD_DATA: "@app@/share/fd" }     # @app@ is the folder of the package
+arguments: { fd: ["--hidden"] }        # always given
+category: Utility                      # or Network, System, Development, Office, Graphics, AudioVideo
+license: MIT
+```
+
+Without `system` it runs in the sandbox, sees your files and the network, and can have `permissions` like a `tweak`. The path `/usr/share/x` inside its files becomes `/app/share/x` if the package has it. With `system: true` it runs on SplashOS itself. That is for what is useless in a sandbox: it shows processes or devices, starts other programs, or edits files of the system. It then has the permission to talk to `org.freedesktop.Flatpak`, which says the same, and the Store shows that. Paths are not changed there: give the program its data with `environment` or `arguments`. For what needs an administrator: `pkexec tcpdump`.
+
+`remove` takes files out (`usr/share/x`), `symbol` is the text on the icon, `files/` goes into the app as it is. The code is `tools/debian.py`, `tests/test_debian.py` tests it without a network.
+
 `branch: stable` is the default for all kinds.
 
 ### Headers

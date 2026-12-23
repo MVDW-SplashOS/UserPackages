@@ -1,0 +1,15 @@
+kind: debian
+name: Git Tools
+summary: GitHub and easier Git, in the terminal
+description: |
+  gh works with GitHub, lazygit and tig show and change a repository, delta colors differences. Install Git too.
+packages: [gh, tig, git-delta, lazygit]
+commands: [gh, tig, delta, lazygit]
+system: true
+environment: { TIGRC_SYSTEM: "@app@/etc/tigrc" }
+symbol: gh
+category: Development
+keywords: [github, git, diff, commit]
+license: MIT
+url: https://cli.github.com
+color: ["#3d3846"]

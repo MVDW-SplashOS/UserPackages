@@ -1,0 +1,14 @@
+kind: debian
+name: Nmap
+summary: See which computers and services are on a network
+description: |
+  Finds computers on a network and the ports that are open on them. Only scan networks you are allowed to.
+packages: [nmap, ncat]
+commands: [nmap, ncat, nping]
+system: true
+environment: { NMAPDIR: "@app@/share/nmap" }
+category: Network
+keywords: [network, scan, port, security]
+license: NPSL-0.95
+url: https://nmap.org
+color: ["#4a6785"]

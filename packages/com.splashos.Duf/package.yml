@@ -1,0 +1,13 @@
+kind: debian
+name: duf
+summary: How full the disks are, at a glance
+description: |
+  All disks and what is free on them, in a clear table.
+packages: [duf]
+commands: [duf]
+system: true
+category: System
+keywords: [disk, space, free, df]
+license: MIT
+url: https://github.com/muesli/duf
+color: ["#c64600"]

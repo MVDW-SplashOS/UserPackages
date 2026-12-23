@@ -1,0 +1,13 @@
+kind: debian
+name: SSHFS
+summary: Open a folder of another computer as if it were here
+description: |
+  Mounts a folder over SSH. Install SSH too. Let go of it again with: fusermount3 -u FOLDER.
+packages: [sshfs]
+commands: [sshfs]
+system: true
+category: Network
+keywords: [mount, remote, folder]
+license: GPL-2.0-or-later
+url: https://github.com/libfuse/sshfs
+color: ["#2f6db5"]

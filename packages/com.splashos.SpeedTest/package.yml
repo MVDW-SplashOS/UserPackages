@@ -1,0 +1,12 @@
+kind: debian
+name: Speedtest
+summary: Measure the speed of your internet connection
+description: |
+  Tests download, upload and latency with the servers of speedtest.net.
+packages: [speedtest-cli, python3-minimal, python3.13-minimal, libpython3.13-minimal, libpython3.13-stdlib]
+commands: [speedtest-cli]
+category: Network
+keywords: [internet, speed, bandwidth]
+license: Apache-2.0
+url: https://github.com/sivel/speedtest-cli
+color: ["#1a5fb4"]

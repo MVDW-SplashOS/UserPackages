@@ -1,0 +1,13 @@
+kind: debian
+name: DNS Tools
+summary: Look up addresses and who owns a domain
+description: |
+  dig, host and nslookup ask DNS servers; whois says who registered a domain or address.
+packages: [bind9-dnsutils, bind9-host, whois]
+commands: [dig, nslookup, nsupdate, host, whois]
+system: true
+category: Network
+keywords: [dns, domain, lookup, address]
+license: MPL-2.0
+url: https://www.isc.org/bind/
+color: ["#1c71d8"]

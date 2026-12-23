@@ -1,0 +1,13 @@
+kind: debian
+name: Rclone
+summary: Copy files to and from cloud storage
+description: |
+  rsync for the cloud: Google Drive, OneDrive, Dropbox, S3, WebDAV and dozens more. Set one up with: rclone config
+packages: [rclone]
+commands: [rclone]
+system: true
+category: Network
+keywords: [cloud, sync, drive, s3]
+license: MIT
+url: https://rclone.org
+color: ["#3f79ad"]

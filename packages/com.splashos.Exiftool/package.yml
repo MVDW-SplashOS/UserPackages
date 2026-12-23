@@ -1,0 +1,13 @@
+kind: debian
+name: ExifTool
+summary: See and change what is stored in a photo
+description: |
+  The camera, date, place and other details in photos, videos and documents.
+packages: [libimage-exiftool-perl, perl-base, perl, perl-modules-5.40, libperl5.40]
+commands: [exiftool]
+symbol: exif
+category: Graphics
+keywords: [metadata, exif, photo]
+license: Artistic-1.0-Perl OR GPL-1.0-or-later
+url: https://exiftool.org
+color: ["#986a44"]

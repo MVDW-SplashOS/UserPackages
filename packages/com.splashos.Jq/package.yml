@@ -1,0 +1,13 @@
+kind: debian
+name: jq
+summary: Read and change JSON
+description: |
+  Picks what you want out of JSON, and lays it out readably.
+packages: [jq]
+commands: [jq]
+system: true
+category: Development
+keywords: [json, filter, query]
+license: MIT
+url: https://jqlang.org
+color: ["#5e5c64"]

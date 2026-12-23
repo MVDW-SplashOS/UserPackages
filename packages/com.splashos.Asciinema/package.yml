@@ -1,0 +1,13 @@
+kind: debian
+name: asciinema
+summary: Record what happens in a terminal
+description: |
+  Records and plays back a terminal as text, small and sharp.
+packages: [asciinema, python3-minimal, python3.13-minimal, libpython3.13-minimal, libpython3.13-stdlib]
+commands: [asciinema]
+symbol: rec
+category: Utility
+keywords: [record, terminal, share]
+license: GPL-3.0-or-later
+url: https://asciinema.org
+color: ["#d63a2f"]

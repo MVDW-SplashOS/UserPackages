@@ -1,0 +1,19 @@
+kind: debian
+name: SSH
+summary: Log in to other computers
+description: |
+  OpenSSH: a terminal on another computer, and copying files to and from it. It uses the keys in the .ssh folder in your home.
+packages: [openssh-client]
+commands: [ssh, scp, sftp, ssh-keygen, ssh-add, ssh-agent, ssh-copy-id, ssh-keyscan]
+system: true
+environment:
+  SSH_SK_HELPER: "@app@/lib/openssh/ssh-sk-helper"
+  SSH_PKCS11_HELPER: "@app@/lib/openssh/ssh-pkcs11-helper"
+arguments:
+  scp: ["-S", "@app@/commands/ssh"]
+  sftp: ["-S", "@app@/commands/ssh"]
+category: Network
+keywords: [remote, login, server, key]
+license: SSH-OpenSSH
+url: https://www.openssh.com
+color: ["#3584e4"]

@@ -1,0 +1,12 @@
+kind: debian
+name: SoX
+summary: Change and convert sound files
+description: |
+  Cuts, joins, converts and filters sound.
+packages: [sox, libsox-fmt-base, libsox-fmt-mp3]
+commands: [sox, soxi]
+category: AudioVideo
+keywords: [audio, sound, convert, wav]
+license: GPL-2.0-or-later
+url: https://sox.sourceforge.net
+color: ["#e5a50a"]

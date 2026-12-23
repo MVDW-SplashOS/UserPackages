@@ -1,0 +1,13 @@
+kind: debian
+name: LFTP
+summary: Work with files on FTP and SFTP servers
+description: |
+  An FTP client that can mirror folders, queue transfers and try again by itself.
+packages: [lftp]
+commands: [lftp]
+system: true
+category: Network
+keywords: [ftp, sftp, mirror]
+license: GPL-3.0-or-later
+url: https://lftp.yar.ru
+color: ["#3d6a9e"]

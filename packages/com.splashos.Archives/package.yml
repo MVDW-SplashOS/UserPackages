@@ -1,0 +1,14 @@
+kind: debian
+name: Archives
+summary: Pack and unpack zip, 7z, rar and more
+description: |
+  zip and unzip, 7z, unar (also for rar) and lzip, lzop and cabextract.
+packages: [zip, unzip, 7zip, unar, lzip, lzop, cabextract]
+commands: [zip, unzip, zipinfo, { 7z: lib/7zip/7z }, unar, lsar, { lzip: lzip.lzip }, lzop, cabextract]
+system: true
+symbol: 7z
+category: Utility
+keywords: [zip, 7z, rar, compress, extract]
+license: LGPL-2.1-or-later AND Info-ZIP
+url: https://www.7-zip.org
+color: ["#c88800"]

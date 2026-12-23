@@ -1,0 +1,14 @@
+kind: debian
+name: mtr
+summary: See where on the way a connection is slow
+description: |
+  Ping and traceroute in one, always up to date. It needs an administrator: pkexec mtr example.com
+packages: [mtr-tiny]
+commands: [mtr]
+system: true
+environment: { MTR_PACKET: "@app@/bin/mtr-packet" }
+category: Network
+keywords: [ping, traceroute, latency]
+license: GPL-2.0-only
+url: https://www.bitwizard.nl/mtr/
+color: ["#3a7d7c"]

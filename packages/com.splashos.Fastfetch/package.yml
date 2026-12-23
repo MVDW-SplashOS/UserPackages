@@ -1,0 +1,13 @@
+kind: debian
+name: Fastfetch
+summary: Your system, next to its logo
+description: |
+  Shows the hardware and software of this computer, quickly.
+packages: [fastfetch]
+commands: [fastfetch]
+system: true
+category: System
+keywords: [system, information, neofetch]
+license: MIT
+url: https://github.com/fastfetch-cli/fastfetch
+color: ["#9141ac"]

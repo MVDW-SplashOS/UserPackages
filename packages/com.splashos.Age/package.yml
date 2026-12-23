@@ -1,0 +1,13 @@
+kind: debian
+name: age
+summary: Encrypt files simply
+description: |
+  Encrypts a file with a password or with somebody's key.
+packages: [age]
+commands: [age, age-keygen]
+system: true
+category: Utility
+keywords: [encrypt, key, secret]
+license: BSD-3-Clause
+url: https://age-encryption.org
+color: ["#865e3c"]

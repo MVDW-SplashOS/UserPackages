@@ -1,0 +1,13 @@
+kind: debian
+name: micro
+summary: A text editor with the keys you know
+description: |
+  Ctrl+S saves and Ctrl+C copies. With colors for code, the mouse and several cursors.
+packages: [micro]
+commands: [micro]
+system: true
+category: Utility
+keywords: [editor, text, code]
+license: MIT
+url: https://micro-editor.github.io
+color: ["#2e3192"]

@@ -1,0 +1,13 @@
+kind: debian
+name: fd
+summary: Find files by name
+description: |
+  A simple and fast find: fd photo looks for it in this folder and all below.
+packages: [fd-find]
+commands: [{ fd: fdfind }]
+system: true
+category: Utility
+keywords: [find, files, search]
+license: MIT OR Apache-2.0
+url: https://github.com/sharkdp/fd
+color: ["#1c71d8"]

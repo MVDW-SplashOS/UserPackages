@@ -1,0 +1,13 @@
+kind: debian
+name: ripgrep
+summary: Search text in files, very fast
+description: |
+  Looks for text in all files of a folder. Skips what git ignores.
+packages: [ripgrep]
+commands: [rg]
+system: true
+category: Utility
+keywords: [search, grep, find, text]
+license: MIT OR Unlicense
+url: https://github.com/BurntSushi/ripgrep
+color: ["#c01c28"]

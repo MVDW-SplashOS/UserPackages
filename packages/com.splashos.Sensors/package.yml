@@ -1,0 +1,14 @@
+kind: debian
+name: Sensors
+summary: Temperatures and fans
+description: |
+  Reads the temperatures, fan speeds and voltages the computer measures.
+packages: [lm-sensors]
+commands: [sensors]
+system: true
+arguments: { sensors: ["-c", "@app@/etc/sensors3.conf"] }
+category: System
+keywords: [temperature, fan, voltage]
+license: GPL-2.0-or-later
+url: https://github.com/lm-sensors/lm-sensors
+color: ["#e01b24"]

@@ -1,0 +1,12 @@
+kind: debian
+name: Pandoc
+summary: Turn a document into another format
+description: |
+  Converts between Markdown, HTML, Word, LaTeX, EPUB and dozens of others.
+packages: [pandoc, pandoc-data]
+commands: [pandoc]
+category: Office
+keywords: [convert, markdown, document, docx]
+license: GPL-2.0-or-later
+url: https://pandoc.org
+color: ["#1a5fb4"]

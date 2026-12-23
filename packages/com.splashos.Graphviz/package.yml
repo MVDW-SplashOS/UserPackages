@@ -1,0 +1,12 @@
+kind: debian
+name: Graphviz
+summary: Draw graphs from text
+description: |
+  Makes pictures of boxes and arrows from a description of what is connected.
+packages: [graphviz, libgvc6]
+commands: [dot, neato, fdp, sfdp, circo, twopi]
+category: Graphics
+keywords: [graph, diagram, dot]
+license: EPL-1.0
+url: https://graphviz.org
+color: ["#2190a4"]

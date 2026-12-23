@@ -1,0 +1,13 @@
+kind: debian
+name: fzf
+summary: Pick from any list by typing a few letters
+description: |
+  Filters what another command prints, or the files in this folder, while you type.
+packages: [fzf]
+commands: [fzf]
+system: true
+category: Utility
+keywords: [fuzzy, find, filter]
+license: MIT
+url: https://github.com/junegunn/fzf
+color: ["#d56199"]

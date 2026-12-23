@@ -1,0 +1,13 @@
+kind: debian
+name: restic
+summary: Encrypted backups, here or in the cloud
+description: |
+  Fast backups that take little space, to a disk, a server or cloud storage.
+packages: [restic]
+commands: [restic]
+system: true
+category: System
+keywords: [backup, encrypt, snapshot]
+license: BSD-2-Clause
+url: https://restic.net
+color: ["#2a6fbb"]

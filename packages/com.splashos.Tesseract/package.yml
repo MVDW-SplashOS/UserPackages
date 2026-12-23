@@ -1,0 +1,13 @@
+kind: debian
+name: Tesseract
+summary: Read the text in a picture
+description: |
+  Turns scans and photos of text into text. With English, Dutch, German, French, Spanish and Italian: tesseract -l nld scan.png out
+packages: [tesseract-ocr, tesseract-ocr-eng, tesseract-ocr-osd, tesseract-ocr-nld, tesseract-ocr-deu, tesseract-ocr-fra, tesseract-ocr-spa, tesseract-ocr-ita]
+commands: [tesseract]
+symbol: ocr
+category: Office
+keywords: [ocr, scan, text, image]
+license: Apache-2.0
+url: https://github.com/tesseract-ocr/tesseract
+color: ["#4a6785"]

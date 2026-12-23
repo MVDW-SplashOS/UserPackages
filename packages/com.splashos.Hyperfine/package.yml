@@ -1,0 +1,14 @@
+kind: debian
+name: hyperfine
+summary: "How long does a command take?"
+description: |
+  Runs commands many times and compares how long they take.
+packages: [hyperfine]
+commands: [hyperfine]
+system: true
+symbol: time
+category: Development
+keywords: [benchmark, time, speed]
+license: MIT OR Apache-2.0
+url: https://github.com/sharkdp/hyperfine
+color: ["#e66100"]

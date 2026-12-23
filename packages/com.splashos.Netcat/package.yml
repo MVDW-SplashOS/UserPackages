@@ -1,0 +1,13 @@
+kind: debian
+name: netcat
+summary: Send and receive data over a network connection
+description: |
+  The OpenBSD version of nc: opens, listens on and tests TCP, UDP and Unix sockets.
+packages: [netcat-openbsd]
+commands: [{ nc: nc.openbsd }]
+system: true
+category: Network
+keywords: [tcp, udp, port]
+license: BSD-3-Clause
+url: https://packages.debian.org/stable/netcat-openbsd
+color: ["#5e6c84"]

@@ -1,0 +1,13 @@
+kind: debian
+name: MediaInfo
+summary: What is in a video, and taking it apart
+description: |
+  mediainfo tells about video and sound files; mkvmerge and mkvextract put Matroska files together and take them apart.
+packages: [mediainfo, mkvtoolnix]
+commands: [mediainfo, mkvmerge, mkvextract, mkvinfo, mkvpropedit]
+symbol: mkv
+category: AudioVideo
+keywords: [video, audio, mkv, codec]
+license: BSD-2-Clause AND GPL-2.0-only
+url: https://mediaarea.net/MediaInfo
+color: ["#1a5fb4"]

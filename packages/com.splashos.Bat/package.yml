@@ -1,0 +1,13 @@
+kind: debian
+name: bat
+summary: Show files with colors and line numbers
+description: |
+  Like cat, with colors for code and the changes since the last commit.
+packages: [bat]
+commands: [{ bat: batcat }]
+system: true
+category: Utility
+keywords: [cat, view, syntax]
+license: MIT OR Apache-2.0
+url: https://github.com/sharkdp/bat
+color: ["#5e5c64"]

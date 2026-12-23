@@ -1,0 +1,14 @@
+kind: debian
+name: Android Tools
+summary: Connect to an Android phone
+description: |
+  adb copies files, installs apps and opens a shell on a phone; fastboot writes its system.
+packages: [adb, fastboot]
+commands: [adb, fastboot]
+system: true
+symbol: adb
+category: Development
+keywords: [android, phone, adb, fastboot]
+license: Apache-2.0
+url: https://developer.android.com/tools
+color: ["#3ddc84"]

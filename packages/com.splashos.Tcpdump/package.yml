@@ -1,0 +1,13 @@
+kind: debian
+name: tcpdump
+summary: See what goes over the network
+description: |
+  Shows and stores network packets. It needs an administrator: pkexec tcpdump
+packages: [tcpdump]
+commands: [tcpdump]
+system: true
+category: Network
+keywords: [network, capture, packet]
+license: BSD-3-Clause
+url: https://www.tcpdump.org
+color: ["#7a4b2a"]

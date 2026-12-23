@@ -1,0 +1,13 @@
+kind: debian
+name: zoxide
+summary: Jump to folders you use often
+description: |
+  A cd that remembers. Add this to ~/.bashrc and use z: eval "$(zoxide init bash)"
+packages: [zoxide]
+commands: [zoxide]
+system: true
+category: Utility
+keywords: [cd, jump, folder]
+license: MIT
+url: https://github.com/ajeetdsouza/zoxide
+color: ["#1a7fa0"]

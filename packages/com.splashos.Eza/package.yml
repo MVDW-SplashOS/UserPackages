@@ -1,0 +1,13 @@
+kind: debian
+name: eza
+summary: A modern ls
+description: |
+  Lists files with colors, icons, a tree and their git status.
+packages: [eza]
+commands: [eza]
+system: true
+category: Utility
+keywords: [ls, list, files]
+license: EUPL-1.2
+url: https://eza.rocks
+color: ["#26a269"]

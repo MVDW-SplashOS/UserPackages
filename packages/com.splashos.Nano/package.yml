@@ -1,0 +1,13 @@
+kind: debian
+name: nano
+summary: A simple text editor
+description: |
+  Edits text in the terminal; the keys are at the bottom of the screen. For files of the system: pkexec nano /etc/fstab
+packages: [nano]
+commands: [nano]
+system: true
+category: Utility
+keywords: [editor, text]
+license: GPL-3.0-or-later
+url: https://www.nano-editor.org
+color: ["#4b2b7f"]

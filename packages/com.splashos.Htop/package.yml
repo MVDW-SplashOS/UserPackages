@@ -1,0 +1,13 @@
+kind: debian
+name: htop
+summary: See and stop what is running
+description: |
+  The processes, processors and memory of this computer, in color.
+packages: [htop]
+commands: [htop]
+system: true
+category: System
+keywords: [process, cpu, memory, monitor]
+license: GPL-2.0-or-later
+url: https://htop.dev
+color: ["#2ec27e"]

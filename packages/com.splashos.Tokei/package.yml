@@ -1,0 +1,13 @@
+kind: debian
+name: Tokei
+summary: Count the lines of code
+description: |
+  How much code, comments and empty lines there is in a project, by language.
+packages: [tokei]
+commands: [tokei]
+system: true
+category: Development
+keywords: [code, count, lines]
+license: MIT OR Apache-2.0
+url: https://github.com/XAMPPRocky/tokei
+color: ["#a51d2d"]

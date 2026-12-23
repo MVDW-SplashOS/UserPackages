@@ -1,0 +1,13 @@
+kind: debian
+name: SMART Tools
+summary: "Is your disk still healthy?"
+description: |
+  smartctl reads the health and tests of hard disks and SSDs; nvme and hdparm set them up. They need an administrator: pkexec smartctl -a /dev/sda
+packages: [smartmontools, nvme-cli, hdparm]
+commands: [smartctl, nvme, hdparm]
+system: true
+category: System
+keywords: [disk, ssd, health, nvme]
+license: GPL-2.0-or-later
+url: https://www.smartmontools.org
+color: ["#865e3c"]

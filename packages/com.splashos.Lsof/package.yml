@@ -1,0 +1,13 @@
+kind: debian
+name: lsof
+summary: Which program has a file or port open
+description: |
+  Lists open files, folders, devices and network ports with the program that uses them.
+packages: [lsof]
+commands: [lsof]
+system: true
+category: System
+keywords: [files, open, port, process]
+license: lsof
+url: https://github.com/lsof-org/lsof
+color: ["#63452c"]

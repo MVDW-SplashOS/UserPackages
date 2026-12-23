@@ -1,0 +1,13 @@
+kind: debian
+name: Lynx
+summary: The classic text browser
+description: |
+  A web browser for the terminal that also turns pages into plain text: lynx -dump
+packages: [lynx]
+commands: [lynx]
+environment: { LYNX_CFG: /app/etc/lynx/lynx.cfg, LYNX_LSS: /app/etc/lynx/lynx.lss }
+category: Network
+keywords: [browser, web, text]
+license: GPL-2.0-only
+url: https://lynx.invisible-island.net
+color: ["#813d9c"]

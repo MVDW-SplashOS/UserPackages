@@ -1,0 +1,12 @@
+kind: debian
+name: w3m
+summary: A web browser in the terminal
+description: |
+  Reads web pages as text, with tables, tabs and links.
+packages: [w3m]
+commands: [w3m]
+category: Network
+keywords: [browser, web, text]
+license: MIT
+url: https://github.com/tats/w3m
+color: ["#3584e4"]

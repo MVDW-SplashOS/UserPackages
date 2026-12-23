@@ -1,0 +1,13 @@
+kind: debian
+name: tree
+summary: A folder and all in it, as a tree
+description: |
+  Draws the folders and files below this one.
+packages: [tree]
+commands: [tree]
+system: true
+category: Utility
+keywords: [folder, list, files]
+license: GPL-2.0-or-later
+url: https://oldmanprogrammer.net/source.php?dir=projects/tree
+color: ["#2d7d46"]

@@ -1,0 +1,13 @@
+kind: debian
+name: iftop
+summary: See what uses your network connection
+description: |
+  iftop shows the traffic by address, nethogs by program. They need an administrator: pkexec nethogs
+packages: [iftop, nethogs]
+commands: [iftop, nethogs]
+system: true
+category: Network
+keywords: [bandwidth, traffic, monitor]
+license: GPL-2.0-or-later
+url: https://www.ex-parrot.com/pdw/iftop/
+color: ["#986a44"]
