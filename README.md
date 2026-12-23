@@ -29,7 +29,32 @@ Files in `overlay/` go over those of the app: `overlay/files/share/…` is `/app
 
 `tweak` and `patch` are made again by themselves when Flathub updates the app. When a patch no longer fits, the workflow fails and says so, the others go on, and the last good build stays: **that app then gets no updates, security ones included, until the patch is mended**.
 
+**`kind: tools`**: commands for the terminal: a compiler, say. They are in the freedesktop SDK and its extensions, which computers get from Flathub; the package only says which `extension` (if any) and which `commands`, and is a few kilobytes. `packages/com.splashos.Rust` is one. The folder also has the icon as `64.png` and `128.png`.
+
+```yaml
+kind: tools
+name: Rust
+summary: Build Rust programs with Cargo
+description: The Rust compiler and Cargo.
+extension: rust-stable
+commands: [rustc, cargo]
+license: Apache-2.0 OR MIT
+```
+
+Every installed extension is there for all of them: `make` from `com.splashos.Gcc` finds `cargo` when Rust is installed too. They see your files, as a compiler must. A new SDK is one line in `tools/usrpkg.py`; `tests/tools.sh` then tries every command.
+
 `branch: stable` is the default for all kinds.
+
+### Commands
+
+On SplashOS every installed app is a command by its short name (`chromium` for `org.chromium.Chromium`) and by that of its program (`code`). An app of `kind: own` can declare others in its manifest:
+
+```yaml
+finish-args:
+  - --metadata=X-SplashOS=commands=one;two;
+```
+
+What the system has itself is never replaced, except for build tools. See `flatpak` in BuildScripts.
 
 ## The front page of the Store
 

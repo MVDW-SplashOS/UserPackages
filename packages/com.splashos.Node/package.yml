@@ -1,0 +1,13 @@
+kind: tools
+name: Node.js
+summary: Run JavaScript, and install packages with npm
+description: |
+  Runs JavaScript outside the browser, with npm, npx and Yarn. Packages that contain C or C++ build as well.
+
+  Programs from "npm install -g" are commands too.
+extension: node26
+commands: [node, npm, npx, yarn]
+keywords: [javascript, npm, yarn, typescript, web]
+license: MIT
+url: https://nodejs.org
+color: ["#8ff0a4", "#26703a"]

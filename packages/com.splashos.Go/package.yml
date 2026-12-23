@@ -1,0 +1,13 @@
+kind: tools
+name: Go
+summary: Build Go programs
+description: |
+  The Go compiler and its tools, with a C compiler for cgo.
+
+  Programs from "go install" are commands too.
+extension: golang
+commands: [go, gofmt]
+keywords: [compiler, golang]
+license: BSD-3-Clause
+url: https://go.dev
+color: ["#93ddf0", "#00647d"]

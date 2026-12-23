@@ -1,0 +1,14 @@
+kind: tools
+name: Rust
+summary: Build Rust programs with Cargo
+description: |
+  The Rust compiler and Cargo, with Clippy, rustfmt and rust-analyzer for your editor. The linker and the C compiler that some crates need are included.
+
+  Programs from "cargo install" are commands too.
+extension: rust-stable
+commands: [rustc, cargo, rustdoc, rustfmt, cargo-fmt, cargo-clippy, clippy-driver, rust-analyzer,
+  rust-gdb, bindgen, mold]
+keywords: [compiler, cargo, clippy, rust-analyzer]
+license: Apache-2.0 OR MIT
+url: https://www.rust-lang.org
+color: ["#ffbe6f", "#a04000"]

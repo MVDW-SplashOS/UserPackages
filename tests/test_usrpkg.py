@@ -35,6 +35,30 @@ class Descriptions(unittest.TestCase):
         self.wrong({"package.yml": "kind: tweak\nnote: x\nremove: [../a]"}, "inside the app")
         self.wrong({"package.yml": "kind: tweak\nnote: x\npermissions: {socket: [x11]}"}, "not known")
 
+    TOOLS = "kind: tools\nname: T\nsummary: s\ndescription: |\n  one <b>\n\n  two\nlicense: MIT\ncommands: [tcc, t++]\n"
+
+    def test_tools(self):
+        png = {"64.png": "", "128.png": ""}
+        self.wrong({"package.yml": "kind: tools"}, "name is missing")
+        self.wrong({"package.yml": self.TOOLS}, "64.png is missing")
+        self.wrong({"package.yml": self.TOOLS.replace("t++", "../t"), **png}, "cannot be a command")
+        self.wrong({"package.yml": self.TOOLS + "extension: cobol\n", **png}, "extension must be one of")
+        p = u.package(folder({"package.yml": self.TOOLS + "extension: golang\ncolor: ['#ffffff', '#000000']\n", **png}))
+        metadata, xml = u.toolfiles(p)
+        kf = GLib.KeyFile()
+        kf.load_from_data(metadata, len(metadata), 0)
+        self.assertEqual(kf.get_string("X-SplashOS", "commands"), "tcc;t++;")
+        self.assertEqual(kf.get_string("Extension org.freedesktop.Sdk.Extension.golang", "version"), u.SDK)
+        c = u.ET.fromstring(xml).find("component")
+        self.assertEqual([b.text for b in c.iter("binary")], ["tcc", "t++"])
+        self.assertEqual([b.text for b in c.iter("p")], ["one <b>", "two"])
+        self.assertEqual(len(c.findall("branding")), 1)
+
+    def test_packages_are_right(self):
+        # with commands that are not in two of them
+        seen = [c for p in u.packages() if p["kind"] == "tools" for c in p["commands"]]
+        self.assertEqual(sorted(seen), sorted(set(seen)))
+
     def test_fingerprint(self):
         d = folder({"a": "1"})
         one = u.fingerprint(d)

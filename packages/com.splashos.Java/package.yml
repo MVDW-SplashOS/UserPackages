@@ -1,0 +1,11 @@
+kind: tools
+name: Java
+summary: Build and run Java programs
+description: |
+  OpenJDK 25, the version with long support: the compiler, and what runs Java programs, also those with windows.
+extension: openjdk25
+commands: [java, javac, jar, javadoc, jshell, keytool]
+keywords: [compiler, jdk, openjdk, maven, gradle]
+license: GPL-2.0-only WITH Classpath-exception-2.0
+url: https://openjdk.org
+color: ["#f9b5a8", "#8a2a1b"]

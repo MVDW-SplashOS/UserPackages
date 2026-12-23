@@ -1,0 +1,12 @@
+kind: tools
+name: Clang
+summary: Compile and check C and C++ with LLVM
+description: |
+  The C and C++ compiler of LLVM, with its linker, its debugger, and what editors use: clangd, clang-format and clang-tidy.
+extension: llvm23
+commands: [clang, clang++, clangd, clang-format, clang-tidy, clang-check, scan-build, lld, ld.lld, lldb,
+  llvm-ar, llvm-config, llvm-cov, llvm-nm, llvm-objdump, llvm-profdata, llvm-symbolizer]
+keywords: [compiler, llvm, clangd, lldb, C++]
+license: Apache-2.0 WITH LLVM-exception
+url: https://clang.llvm.org
+color: ["#c0bfbc", "#3d3846"]

@@ -31,6 +31,9 @@ SUMMARY = "(a(s(taya{sv}))a{sv})"
 ENTRY = "(s(taya{sv}))"
 COMMIT = "(a{sv}aya(say)sstayay)"
 DIRTREE = "(a(say)a(sayay))"
+# built from what is here, so nothing of Flathub's is below it
+OURS = ("own", "tools")
+COMMAND = re.compile(r"[A-Za-z0-9][A-Za-z0-9+._-]*")
 ID = re.compile(r"[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*){2,}")
 
 
@@ -98,10 +101,11 @@ def package(d):
         "own": {"manifest", "branch"},
         "patch": {"note", "patches", "branch", "manifest"},
         "tweak": {"note", "overlay", "remove", "permissions", "branch"},
+        "tools": {"name", "summary", "description", "extension", "commands", "keywords", "license", "url", "color", "branch"},
     }
     kind = p.get("kind")
     if kind not in allowed:
-        raise Wrong(f"{d.name}: kind must be own, patch or tweak")
+        raise Wrong(f"{d.name}: kind must be own, patch, tweak or tools")
     odd = set(p) - allowed[kind] - {"kind", "id", "dir"}
     if odd:
         raise Wrong(f"{d.name}: a {kind} package has no {', '.join(sorted(odd))}")
@@ -110,6 +114,17 @@ def package(d):
         p.setdefault("manifest", f"{d.name}.yml")
         if not (d / p["manifest"]).is_file():
             raise Wrong(f"{d.name}: {p['manifest']} is missing")
+    elif kind == "tools":
+        for k in ("name", "summary", "description", "commands", "license"):
+            if not p.get(k):
+                raise Wrong(f"{d.name}: {k} is missing")
+        for c in p["commands"]:
+            if not COMMAND.fullmatch(str(c)):
+                raise Wrong(f"{d.name}: {c!r} cannot be a command")
+        for size in (64, 128):
+            if not (d / f"{size}.png").is_file():
+                raise Wrong(f"{d.name}: {size}.png is missing")
+        toolfiles(p)
     else:
         if not str(p.get("note") or "").strip():
             raise Wrong(f"{d.name}: say in note what is different from Flathub's; the Store shows it")
@@ -317,6 +332,110 @@ def own(p, up, work, key):
     return builder(p, src / p["manifest"], work, key)
 
 
+# Compilers and other tools for the terminal. They are in the freedesktop SDK
+# and its extensions, which come from Flathub; the package only names them.
+# Every installed extension is in /usr/lib/sdk, whichever package brought it:
+# make from one finds cargo from the other.
+SDK = "26.08"
+EXTENSIONS = ("rust-stable", "golang", "node26", "openjdk25", "llvm23")
+
+
+def toolfiles(p):
+    """metadata, catalogue entry and the files of a `tools` package."""
+    ext = p.get("extension")
+    if ext and ext not in EXTENSIONS:
+        raise Wrong(f"{p['id']}: extension must be one of {', '.join(EXTENSIONS)}")
+    runtime = f"org.freedesktop.Sdk/{ARCH}/{SDK}"
+    path = ":".join(["/app/bin", "/usr/bin", *(f"/usr/lib/sdk/{e}/bin" for e in EXTENSIONS)])
+    metadata = f"""[Application]
+name={p['id']}
+runtime={runtime}
+sdk={runtime}
+command=bash
+
+[Context]
+shared=network;ipc;
+sockets=x11;wayland;fallback-x11;pulseaudio;ssh-auth;gpg-agent;
+devices=all;
+features=devel;multiarch;
+filesystems=host;/tmp;
+
+[Environment]
+PATH={path}
+GIT_EDITOR=nano
+JAVA_HOME=/usr/lib/sdk/openjdk25
+npm_config_globalconfig=/app/etc/npmrc
+
+[X-SplashOS]
+commands={"".join(f"{c};" for c in p["commands"])}
+"""
+    if ext:
+        metadata += f"\n[Extension org.freedesktop.Sdk.Extension.{ext}]\ndirectory=sdk/{ext}\nversion={SDK}\n"
+    c = ET.Element("component", type="console-application")
+
+    def add(tag, text=None, to=c, **a):
+        e = ET.SubElement(to, tag, {k.rstrip("_"): v for k, v in a.items()})
+        e.text = text
+        return e
+    add("id", p["id"])
+    add("name", p["name"])
+    add("summary", p["summary"])
+    text = add("description")
+    for part in str(p["description"]).strip().split("\n\n"):
+        add("p", " ".join(part.split()), text)
+    add("name", "SplashOS", add("developer", id="com.splashos"))
+    add("metadata_license", "CC0-1.0")
+    add("project_license", p["license"])
+    if p.get("url"):
+        add("url", p["url"], type="homepage")
+    for size in ("64", "128"):
+        add("icon", f"{p['id']}.png", type="cached", width=size, height=size)
+    kinds = add("categories")
+    add("category", "Development", kinds)
+    add("category", "ConsoleOnly", kinds)
+    words = add("keywords")
+    for w in ["terminal", "command line", *(p.get("keywords") or [])]:
+        add("keyword", w, words)
+    has = add("provides")
+    for x in p["commands"]:
+        add("binary", x, has)
+    if p.get("color"):
+        for scheme, color in zip(("light", "dark"), p["color"]):
+            add("color", color, c.find("branding") if c.find("branding") is not None else add("branding"), type="primary", scheme_preference=scheme)
+    add("content_rating", type="oars-1.1")
+    root = ET.Element("components", version="0.8")
+    root.append(c)
+    return metadata, ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def tools(p, up, work, key):
+    metadata, xml = toolfiles(p)
+    app, repo = work / "app", Repo(work / "repo")
+    info = app / "files/share/app-info"
+    (info / "xmls").mkdir(parents=True)
+    (info / f"xmls/{p['id']}.xml.gz").write_bytes(gzip.compress(xml, mtime=0))
+    for size in (64, 128):
+        (info / f"icons/flatpak/{size}x{size}").mkdir(parents=True)
+        shutil.copy(p["dir"] / f"{size}.png", info / f"icons/flatpak/{size}x{size}/{p['id']}.png")
+    (app / "export").mkdir()
+    (app / "files/etc").mkdir()
+    # npm install -g must not write to the app
+    (app / "files/etc/npmrc").write_text("prefix=${HOME}/.local\n")
+    if p.get("extension"):
+        (app / "files/sdk" / p["extension"]).mkdir(parents=True)
+    (app / "metadata").write_text(metadata)
+    run("flatpak", "build-export", "--disable-sandbox", f"--arch={ARCH}", *sign_args(key), repo.path, app, p["branch"])
+    return repo, set()
+
+
+def source(p):
+    """What a package is made from: another answer means building it again."""
+    f = fingerprint(p["dir"])
+    if p["kind"] == "tools":
+        f += hashlib.sha256(b"".join(x if isinstance(x, bytes) else x.encode() for x in toolfiles(p))).hexdigest()
+    return f
+
+
 def patch(p, up, work, key):
     src = work / "src"
     run("git", "clone", "-q", "--depth=1", "--recurse-submodules", "--shallow-submodules", f"{FLATHUB_GIT}/{p['id']}", src)
@@ -375,7 +494,7 @@ def build(p, up, state, out, work, key):
     say(f"building {p['id']} ({p['kind']})")
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    repo, theirs = {"own": own, "patch": patch, "tweak": tweak}[p["kind"]](p, up, work, key)
+    repo, theirs = {"own": own, "patch": patch, "tweak": tweak, "tools": tools}[p["kind"]](p, up, work, key)
     home = state / p["id"]
     before = json.loads((home / "entry.json").read_text()) if (home / "entry.json").is_file() else None
     shutil.rmtree(home, ignore_errors=True)
@@ -389,7 +508,7 @@ def build(p, up, state, out, work, key):
         run("ostree", f"--repo={repo.path}", "checkout", "--user-mode", f"appstream2/{ARCH}", icons)
         if (icons / "icons").is_dir():
             shutil.copytree(icons / "icons", home / "icons")
-        if p["kind"] == "own":
+        if p["kind"] in OURS:
             shutil.copy(icons / "appstream.xml", home / "appstream.xml")
         # flatpak's own catalogue is not the one that is served
         for branch in (f"appstream2/{ARCH}", f"appstream/{ARCH}"):
@@ -404,7 +523,7 @@ def build(p, up, state, out, work, key):
     json.dump({
         "kind": p["kind"],
         "note": " ".join(str(p.get("note") or "").split()),
-        "source": fingerprint(p["dir"]),
+        "source": source(p),
         "upstream": up.commit(f"app/{p['id']}/{ARCH}/{p['branch']}"),
         "entries": [base64.b64encode(raw(e)).decode() for e in found],
         "files": files,
@@ -432,7 +551,7 @@ def catalogue(theirs, state, ours):
     for c in root.findall("component"):
         at.setdefault(c.findtext("id").removesuffix(".desktop"), []).append(c)
     for app, e in ours.items():
-        if e["kind"] == "own":
+        if e["kind"] in OURS:
             for c in at.get(app, []):
                 root.remove(c)
             for c in ET.parse(state / app / "appstream.xml").getroot().findall("component"):
@@ -569,10 +688,10 @@ def stale(p, up, state):
     if not f.is_file():
         return "new"
     e = json.loads(f.read_text())
-    if e["source"] != fingerprint(p["dir"]) or e["kind"] != p["kind"]:
+    if e["source"] != source(p) or e["kind"] != p["kind"]:
         return "changed here"
     now = up.commit(f"app/{p['id']}/{ARCH}/{p['branch']}")
-    if p["kind"] != "own" and now != e["upstream"]:
+    if p["kind"] not in OURS and now != e["upstream"]:
         return "changed at Flathub"
     return None
 
@@ -586,7 +705,7 @@ def sync(a):
     up = Upstream()
     failed = []
     for p in every:
-        if p["kind"] != "own" and not up.commit(f"app/{p['id']}/{ARCH}/{p['branch']}"):
+        if p["kind"] not in OURS and not up.commit(f"app/{p['id']}/{ARCH}/{p['branch']}"):
             failed.append(f"{p['id']}: Flathub has no such app")
             continue
         why = stale(p, up, state)
@@ -640,6 +759,7 @@ def sync(a):
     keep = {f for e in ours.values() for f in e["files"] + e["previous"]} | {f for h in new.get("history", []) for f in h}
     new["server"] = sorted(keep)
     gone = sorted((gone | before) - keep)
+    work.mkdir(parents=True, exist_ok=True)
     (work / "delete.txt").write_text("".join(f + "\n" for f in gone))
     listing.write_text(json.dumps(new, ensure_ascii=False))
     static(out, a.key)

@@ -1,0 +1,10 @@
+kind: tools
+name: Git
+summary: Keep the history of your files, and work on them together
+description: |
+  Git, with Git LFS for large files. It uses the SSH keys and the settings in your home folder.
+commands: [git, git-lfs]
+keywords: [version, control, github, gitlab]
+license: GPL-2.0-only
+url: https://git-scm.com
+color: ["#f8b0a0", "#9a2b12"]

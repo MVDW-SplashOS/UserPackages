@@ -1,0 +1,15 @@
+kind: tools
+name: C and C++ Tools
+summary: Compile C and C++ with GCC and Make
+description: |
+  GCC, and what you build C and C++ programs with: Make, CMake, Meson, Ninja, Autotools, pkg-config, and GDB, Valgrind and strace to find out what went wrong.
+
+  What you compile runs without this package too.
+commands: [gcc, g++, cc, c++, cpp, gfortran, gcc-ar, gcc-nm, gcc-ranlib, gcov, ld, as, ar, nm, ranlib,
+  strip, objcopy, objdump, readelf, size, addr2line, gprof, gdb, strace, valgrind, ccache,
+  make, cmake, ctest, cpack, meson, ninja, autoconf, autoreconf, automake, aclocal, libtool,
+  libtoolize, pkg-config, bison, flex, m4]
+keywords: [compiler, gcc, make, cmake, meson, debugger, gdb, C++]
+license: GPL-3.0-or-later WITH GCC-exception-3.1
+url: https://gcc.gnu.org
+color: ["#99c1f1", "#1a5fb4"]
