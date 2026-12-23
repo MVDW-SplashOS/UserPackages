@@ -37,15 +37,15 @@ Files in `overlay/` go over those of the app: `overlay/files/share/…` is `/app
 
 ## Server
 
-Static files over SFTP; nothing runs there. The web server must send files it does not have on to Flathub. For Apache, with `a2enmod rewrite`, in the `<Directory>` of the site:
+Static files over SFTP; nothing runs there. The web server sends files it does not have on to Flathub. These lines in the `<VirtualHost>` of the site do that (Apache, `mod_rewrite`):
 
 ```apache
 RewriteEngine On
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^((?:objects|deltas|delta-indexes)/.+)$ https://dl.flathub.org/repo/$1 [R=302,L]
+RewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI} !-f
+RewriteRule ^/((?:objects|deltas|delta-indexes)/.+)$ https://dl.flathub.org/repo/$1 [R=302,L]
 ```
 
-`AllowOverride FileInfo` does it too: the workflow uploads an `.htaccess` with these lines. `tests/live.sh` says whether it works.
+On a server with `AllowOverride FileInfo` the `.htaccess` the workflow uploads is enough. `tests/live.sh` says whether it works.
 
 Secrets of this repository: `SPLASHOS_SFTP_USER` and `SPLASHOS_SFTP_PRIVATE_KEY`, and `USRPKG_GPG_KEY`, the key everything of ours is signed with. Computers trust that key: when it is lost, every computer must add the repository again.
 
