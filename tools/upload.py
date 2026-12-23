@@ -81,7 +81,7 @@ def push(out, state, delete):
     sftp = connect()
     have = folders(sftp, [*files, STATE])
     # objects and lists are named after what is in them: there already means the same
-    fixed = ("objects/", "deltas/", "delta-indexes/", "summaries/")
+    fixed = ("objects/", "deltas/", "delta-indexes/", "summaries/", "store/art/")
     first = [n for n in files if n.startswith(fixed) and have[str(Path(n).parent)].get(Path(n).name) != files[n].stat().st_size]
     each(first, lambda s, n: put(s, files[n], n))
     last = ["summary.idx.sig", "summary.idx"]

@@ -4,3 +4,4 @@ summary: Your whole library, wherever you bought it
 text: Steam, GOG, Epic and the consoles of your childhood each have an app. Cartridges puts them all on one shelf.
 color: "#c01c28"
 apps: [com.valvesoftware.Steam, page.kramo.Cartridges, com.heroicgameslauncher.hgl, net.lutris.Lutris, org.libretro.RetroArch, com.usebottles.bottles, org.prismlauncher.PrismLauncher]
+banner: play.png

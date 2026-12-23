@@ -88,7 +88,9 @@ What the system has itself is never replaced, except for build tools. See `flatp
 
 ## The front page of the Store
 
-`stories/*.yml` are the large cards: `title`, `summary`, `apps`, and optionally `kicker` (the line above the title), `text` and `color`. The charts come from Flathub and the ratings from [ODRS](https://odrs.gnome.org), through `store/front.json`.
+`stories/*.yml` are the large cards: `title`, `summary`, `apps`, and optionally `kicker` (the line above the title), `text`, `color` and `banner`. A banner is a PNG in `stories/art`, 1600 × 800, drawn from the SVG beside it (`rsvg-convert -w 1600 x.svg -o x.png`). Keep the left half quiet, for the words, and what matters away from the edges: the Store cuts them off to fit. The charts come from Flathub and the ratings from [ODRS](https://odrs.gnome.org), through `store/front.json`.
+
+`videos.yml` gives an app a video, which its page shows before the screenshots. Only add what the app's own makers published.
 
 ## Server
 

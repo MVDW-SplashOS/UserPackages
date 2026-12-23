@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" width="1600" height="800">
+<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#241248"/><stop offset=".65" stop-color="#613583"/><stop offset="1" stop-color="#e07a9a"/></linearGradient></defs>
+<rect width="1600" height="800" fill="url(#b)"/>
+<path d="M1440 118A76 76 0 1 1 1344 214A66 66 0 0 0 1440 118Z" fill="#fdf0c8"/>
+<g fill="#fff"><circle cx="720" cy="110" r="4"/><circle cx="880" cy="190" r="3"/><circle cx="1230" cy="90" r="4"/><circle cx="1540" cy="330" r="3"/><circle cx="600" cy="240" r="3"/></g>
+<path d="M0 600C300 500 620 600 900 540S1400 470 1600 540V800H0Z" fill="#4a2670"/><path d="M0 660C400 600 900 680 1600 620V800H0Z" fill="#33184f"/>
+<!-- the rails -->
+<g fill="#1c0d30"><rect y="652" width="1600" height="10"/></g><path d="M0 668H1600" stroke="#1c0d30" stroke-width="14" stroke-dasharray="16 30"/>
+<!-- smoke -->
+<g fill="#fff"><circle cx="952" cy="318" r="26" opacity=".95"/><circle cx="1000" cy="272" r="38" opacity=".85"/><circle cx="1072" cy="232" r="50" opacity=".7"/><circle cx="1166" cy="210" r="60" opacity=".5"/></g>
+<!-- the engine, going left -->
+<g transform="translate(860 370)"><path d="M-40 272L20 200V272Z" fill="#f6d32d"/><rect x="20" y="110" width="210" height="130" rx="50" fill="#3584e4"/><rect x="60" y="110" width="16" height="130" fill="#f6d32d"/><rect x="140" y="110" width="16" height="130" fill="#f6d32d"/><path d="M66 112V40H50V10h84v30h-16v72z" fill="#241f31"/><rect x="200" y="20" width="150" height="230" rx="12" fill="#1a5fb4"/><rect x="186" y="4" width="178" height="26" rx="13" fill="#e01b24"/><rect x="230" y="56" width="90" height="74" rx="10" fill="#fff3c4"/><rect x="10" y="232" width="350" height="26" rx="8" fill="#241f31"/><circle cx="22" cy="150" r="16" fill="#fff3c4"/><g fill="#e01b24" stroke="#241f31" stroke-width="10"><circle cx="70" cy="252" r="30"/><circle cx="150" cy="252" r="30"/><circle cx="286" cy="240" r="44"/></g><path d="M70 252H286" stroke="#deddda" stroke-width="10" stroke-linecap="round"/></g>
+<!-- the wagons -->
+<g transform="translate(1250 440)"><rect x="-36" y="162" width="40" height="12" fill="#241f31"/><rect width="180" height="160" rx="12" fill="#26a269"/><path d="M44 50l30 28-30 28" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><rect x="92" y="98" width="46" height="13" rx="6" fill="#fff"/><g fill="#deddda" stroke="#241f31" stroke-width="10"><circle cx="42" cy="182" r="26"/><circle cx="138" cy="182" r="26"/></g></g>
+<g transform="translate(1466 440)"><rect x="-36" y="162" width="40" height="12" fill="#241f31"/><rect width="180" height="160" rx="12" fill="#ff7800"/><circle cx="82" cy="78" r="48" fill="#fff"/><circle cx="82" cy="78" r="15" fill="#ff7800"/><g fill="#deddda" stroke="#241f31" stroke-width="10"><circle cx="42" cy="182" r="26"/><circle cx="138" cy="182" r="26"/></g></g>
+</svg>

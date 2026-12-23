@@ -4,3 +4,4 @@ summary: Search, watch, copy and connect, one short command at a time
 text: Install one and type its name. ripgrep finds a word in thousands of files, btop shows what your computer is doing, tmux keeps your work going when the window closes, and SSH takes you to another computer.
 color: "#26364d"
 apps: [com.splashos.Ssh, com.splashos.Ripgrep, com.splashos.Btop, com.splashos.Tmux, com.splashos.Fzf, com.splashos.Micro, com.splashos.GitTools, com.splashos.Archives]
+banner: terminal.png

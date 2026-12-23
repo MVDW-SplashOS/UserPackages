@@ -131,6 +131,20 @@ class Front(unittest.TestCase):
         r = u.ratings({"a.desktop": {"star5": 1, "star4": 1}, "a": {"star1": 1}, "b": {}, "c": {"star5": 9}}, {"a", "b"})
         self.assertEqual(r, {"a": [4.5, 2]})
 
+    def test_stories(self):
+        s = u.stories({"org.kde.krita"})
+        self.assertEqual([x["title"] for x in s], ["Your Own Studio"])
+        name, file = u.art("create.png")
+        self.assertEqual(s[0]["banner"], "art/" + name)
+        self.assertRegex(name, r"^create-[0-9a-f]{12}\.png$")
+        for wrong in ("nothing.png", "../1-create.yml", "create.svg"):
+            with self.assertRaises(u.Wrong):
+                u.art(wrong)
+
+    def test_videos(self):
+        v = u.videos()
+        self.assertTrue(v["org.kde.krita"][0]["url"].startswith("https://"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" width="1600" height="800">
+<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b1f87"/><stop offset=".55" stop-color="#9141ac"/><stop offset="1" stop-color="#e0559b"/></linearGradient>
+<linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#ffbe6f"/><stop offset=".5" stop-color="#ff7800"/><stop offset="1" stop-color="#f6428c"/></linearGradient></defs>
+<rect width="1600" height="800" fill="url(#b)"/>
+<circle cx="1180" cy="400" r="430" fill="#fff" opacity=".05"/><circle cx="1180" cy="400" r="300" fill="#fff" opacity=".06"/>
+<!-- a stroke of paint -->
+<path d="M640 610C780 380 900 720 1040 520S1260 250 1640 330" fill="none" stroke="url(#s)" stroke-width="92" stroke-linecap="round"/>
+<path d="M640 590C780 360 900 700 1040 500S1260 230 1640 310" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="12" stroke-linecap="round"/>
+<!-- a curve with its handles -->
+<g stroke="#fff" stroke-width="6" fill="none" opacity=".9"><path d="M760 250C860 90 1010 90 1080 240"/><path d="M700 130L820 370M1010 120L1150 360" stroke-width="3" stroke-dasharray="10 8"/></g>
+<g fill="#fff"><rect x="746" y="236" width="28" height="28" rx="4"/><rect x="1066" y="226" width="28" height="28" rx="4"/><circle cx="700" cy="130" r="11"/><circle cx="820" cy="370" r="11"/><circle cx="1010" cy="120" r="11"/><circle cx="1150" cy="360" r="11"/></g>
+<!-- the pencil -->
+<g transform="translate(1190 420) rotate(38)"><rect x="-44" y="-330" width="88" height="70" rx="22" fill="#ff8fa3"/><rect x="-44" y="-276" width="88" height="42" fill="#deddda"/><rect x="-44" y="-234" width="30" height="350" fill="#f9c440"/><rect x="-14" y="-234" width="28" height="350" fill="#ffe16b"/><rect x="14" y="-234" width="30" height="350" fill="#e5a50a"/><path d="M-44 116L0 226 44 116Z" fill="#ffe2b8"/><path d="M-17 184L0 226 17 184Z" fill="#241f31"/></g>
+<!-- a strip of film -->
+<g transform="translate(1330 560) rotate(-8)"><rect width="330" height="130" rx="14" fill="#241f31"/><g fill="#fff" opacity=".85"><rect x="16" y="10" width="20" height="14" rx="3"/><rect x="56" y="10" width="20" height="14" rx="3"/><rect x="96" y="10" width="20" height="14" rx="3"/><rect x="136" y="10" width="20" height="14" rx="3"/><rect x="176" y="10" width="20" height="14" rx="3"/><rect x="216" y="10" width="20" height="14" rx="3"/><rect x="16" y="106" width="20" height="14" rx="3"/><rect x="56" y="106" width="20" height="14" rx="3"/><rect x="96" y="106" width="20" height="14" rx="3"/><rect x="136" y="106" width="20" height="14" rx="3"/><rect x="176" y="106" width="20" height="14" rx="3"/><rect x="216" y="106" width="20" height="14" rx="3"/></g><rect x="14" y="34" width="106" height="62" rx="6" fill="#62a0ea"/><rect x="128" y="34" width="106" height="62" rx="6" fill="#57e389"/><path d="M14 96l34-40 26 24 18-14 28 30z" fill="#1a5fb4"/><circle cx="180" cy="66" r="18" fill="#f9f06b"/></g>
+<!-- sound -->
+<g fill="#fff" opacity=".9" transform="translate(112 -10)"><rect x="1310" y="150" width="14" height="60" rx="7"/><rect x="1336" y="120" width="14" height="120" rx="7"/><rect x="1362" y="145" width="14" height="70" rx="7"/><rect x="1388" y="95" width="14" height="170" rx="7"/><rect x="1414" y="130" width="14" height="100" rx="7"/><rect x="1440" y="155" width="14" height="50" rx="7"/></g>
+</svg>

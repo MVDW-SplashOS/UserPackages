@@ -811,7 +811,7 @@ def storefront(known, old):
         hits = json.loads(fetch(f"{API}/{path}"))["hits"]
         return [i for i in (h.get("app_id") or h["id"].replace("_", ".") for h in hits) if i in known]
 
-    front = {"version": 1, "stories": stories(known)}
+    front = {"version": 1, "stories": stories(known), "videos": {a: v for a, v in videos().items() if a in known}}
     for name, get in {
         "trending": lambda: ids("collection/trending?page=1&per_page=50"),
         "popular": lambda: ids("collection/popular?page=1&per_page=50"),
@@ -849,7 +849,32 @@ def stories(known):
             raise Wrong(f"stories/{f.name}: {', '.join(sorted(missing))} is missing")
         s["apps"] = [a for a in s["apps"] if a in known]
         if s["apps"]:
-            found.append({k: s[k] for k in ("title", "summary", "kicker", "text", "color", "apps") if k in s})
+            if "banner" in s:
+                s["banner"] = "art/" + art(s["banner"])[0]
+            found.append({k: s[k] for k in ("title", "summary", "kicker", "text", "color", "banner", "apps") if k in s})
+    return found
+
+
+def art(name):
+    """The name a banner has on the server, which changes with the picture, and its file."""
+    f = TOP / "stories/art" / name
+    if Path(name).name != name or not f.is_file():
+        raise Wrong(f"stories/art/{name} is not there")
+    data = f.read_bytes()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise Wrong(f"stories/art/{name} is not a PNG")
+    return f"{f.stem}-{hashlib.sha256(data).hexdigest()[:12]}.png", f
+
+
+def videos():
+    """{app: [{url, caption}]}"""
+    found = {}
+    for app, all_ in (yaml.safe_load((TOP / "videos.yml").read_text()) or {}).items():
+        all_ = [{"url": v} if isinstance(v, str) else v for v in all_]
+        for v in all_:
+            if not re.fullmatch(r"https://[^\s\"'<>]+", v.get("url", "")):
+                raise Wrong(f"videos.yml: {app}: {v.get('url')} is no https address")
+        found[app] = [{k: v[k] for k in ("url", "caption") if k in v} for v in all_]
     return found
 
 
@@ -913,7 +938,9 @@ def sync(a):
     old = json.loads(listing.read_text()) if listing.is_file() else {}
     want = hashlib.sha256(json.dumps([up.digest, {k: [e["entries"], e["note"], e["kind"]] for k, e in ours.items()}], sort_keys=True).encode()).hexdigest()
     front = storefront({r.split("/")[1] for r in merged(up, ours) if r.startswith("app/")}, old.get("front", {}))
-    (out / "store").mkdir()
+    (out / "store/art").mkdir(parents=True)
+    for f in sorted((TOP / "stories/art").glob("*.png")):
+        shutil.copy(f, out / "store/art" / art(f.name)[0])
     (out / "store/front.json").write_text(json.dumps(front, ensure_ascii=False, separators=(",", ":")))
     new = dict(old, front=front)
     if old.get("want") != want or a.force:
@@ -979,7 +1006,10 @@ def main(argv=None):
             for p in packages():
                 print(p["id"], p["kind"])
             for f in (TOP / "stories").glob("*.yml"):
-                yaml.safe_load(f.read_text())
+                s = yaml.safe_load(f.read_text())
+                if "banner" in s:
+                    art(s["banner"])
+            videos()
         else:
             sync(a)
     except Wrong as e:
