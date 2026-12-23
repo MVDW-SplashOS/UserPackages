@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.example.Hello</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Hello</name>
+  <summary>Says hello</summary>
+  <description><p>The smallest package there can be.</p></description>
+  <developer id="com.example"><name>SplashOS</name></developer>
+  <url type="homepage">https://splashos.com</url>
+  <launchable type="desktop-id">com.example.Hello.desktop</launchable>
+  <branding><color type="primary" scheme_preference="light">#99c1f1</color><color type="primary" scheme_preference="dark">#1a5fb4</color></branding>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="1.0" date="2026-12-23"><description><p>The first one.</p></description></release></releases>
+</component>

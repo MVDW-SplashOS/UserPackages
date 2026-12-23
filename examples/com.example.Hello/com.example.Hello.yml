@@ -1,0 +1,21 @@
+id: com.example.Hello
+runtime: org.gnome.Platform
+runtime-version: "51"
+sdk: org.gnome.Sdk
+command: hello
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+modules:
+  - name: hello
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 hello.js /app/bin/hello
+      - install -Dm644 com.example.Hello.desktop -t /app/share/applications
+      - install -Dm644 com.example.Hello.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 com.example.Hello.svg -t /app/share/icons/hicolor/scalable/apps
+    sources:
+      - type: dir
+        path: .

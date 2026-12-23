@@ -1,0 +1,693 @@
+#!/usr/bin/env python3
+"""Makes https://usrpkg.splashos.com: Flathub with SplashOS's own packages on top.
+
+The server only keeps what Flathub does not have. Its package list is Flathub's
+list with our entries merged in, signed with our key; a file it misses is
+redirected to Flathub by the web server.
+
+  usrpkg.py sync  --out DIR --state DIR [--key FPR] [--only-list]
+      builds what is new, merges, and leaves in DIR what must be uploaded
+  usrpkg.py check
+      reads every package description and says what is wrong with it
+"""
+import argparse, base64, copy, gzip, hashlib, json, os, re, shutil, struct, subprocess, sys, time, urllib.error, urllib.request, zlib
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import yaml
+from gi.repository import GLib
+
+TOP = Path(__file__).resolve().parent.parent
+FLATHUB = os.environ.get("USRPKG_FLATHUB", "https://dl.flathub.org/repo")
+FLATHUB_REPO = "https://dl.flathub.org/repo/flathub.flatpakrepo"
+FLATHUB_GIT = os.environ.get("USRPKG_GIT", "https://github.com/flathub")
+API = "https://flathub.org/api/v2"
+RATINGS = "https://odrs.gnome.org/1.0/reviews/api/ratings"
+URL = os.environ.get("USRPKG_URL", "https://usrpkg.splashos.com")
+ARCH = "x86_64"
+
+INDEX = "(a{s(ayaaya{sv})}a{sv})"
+SUMMARY = "(a(s(taya{sv}))a{sv})"
+ENTRY = "(s(taya{sv}))"
+COMMIT = "(a{sv}aya(say)sstayay)"
+DIRTREE = "(a(say)a(sayay))"
+ID = re.compile(r"[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*){2,}")
+
+
+class Wrong(Exception):
+    pass
+
+
+def say(*a):
+    print("::", *a, flush=True)
+
+
+def run(*cmd, **kw):
+    cmd = [str(c) for c in cmd]
+    print("$", " ".join(c if len(c) < 120 else c[:117] + "..." for c in cmd), flush=True)
+    return subprocess.run(cmd, check=True, **kw)
+
+
+def fetch(url, tries=4):
+    for n in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "usrpkg"}), timeout=60) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code < 500 and e.code != 429 or n == tries - 1:
+                raise
+        except OSError:
+            if n == tries - 1:
+                raise
+        time.sleep(3 * 2**n)
+
+
+def variant(kind, data):
+    return GLib.Variant.new_from_bytes(GLib.VariantType(kind), GLib.Bytes.new(data), False)
+
+
+def raw(v):
+    return v.get_data_as_bytes().get_data()
+
+
+def text(v):
+    return v.get_child_value(0).get_string()
+
+
+def children(v):
+    return [v.get_child_value(i) for i in range(v.n_children())]
+
+
+def big(n):
+    """OSTree keeps some numbers the other way round."""
+    return struct.unpack("<Q", struct.pack(">Q", n))[0]
+
+
+# ---- package descriptions --------------------------------------------------
+
+def package(d):
+    """One folder of packages/, checked."""
+    f = d / "package.yml"
+    if not f.is_file():
+        raise Wrong(f"{d.name}: package.yml is missing")
+    p = yaml.safe_load(f.read_text()) or {}
+    p["id"], p["dir"] = d.name, d
+    if not ID.fullmatch(d.name):
+        raise Wrong(f"{d.name}: the folder must be named after the app id")
+    allowed = {
+        "own": {"manifest", "branch"},
+        "patch": {"note", "patches", "branch", "manifest"},
+        "tweak": {"note", "overlay", "remove", "permissions", "branch"},
+    }
+    kind = p.get("kind")
+    if kind not in allowed:
+        raise Wrong(f"{d.name}: kind must be own, patch or tweak")
+    odd = set(p) - allowed[kind] - {"kind", "id", "dir"}
+    if odd:
+        raise Wrong(f"{d.name}: a {kind} package has no {', '.join(sorted(odd))}")
+    p.setdefault("branch", "stable")
+    if kind == "own":
+        p.setdefault("manifest", f"{d.name}.yml")
+        if not (d / p["manifest"]).is_file():
+            raise Wrong(f"{d.name}: {p['manifest']} is missing")
+    else:
+        if not str(p.get("note") or "").strip():
+            raise Wrong(f"{d.name}: say in note what is different from Flathub's; the Store shows it")
+    if kind == "patch":
+        p["patches"] = sorted((d / "patches").glob("*.patch"))
+        if not p["patches"]:
+            raise Wrong(f"{d.name}: patches/ has no .patch files")
+    if kind == "tweak":
+        p["overlay"] = d / "overlay"
+        for r in p.get("remove") or []:
+            clean(r)
+        perms(p.get("permissions") or {}, "[Application]\nname=x\n")
+        if not (p["overlay"].is_dir() or p.get("remove") or p.get("permissions")):
+            raise Wrong(f"{d.name}: nothing is changed: give overlay/, remove or permissions")
+    return p
+
+
+def packages(top=None):
+    top = top or Path(os.environ.get("USRPKG_PACKAGES", TOP / "packages"))
+    found, wrong = [], []
+    for d in sorted(x for x in top.iterdir() if x.is_dir()):
+        try:
+            found.append(package(d))
+        except (Wrong, yaml.YAMLError) as e:
+            wrong.append(str(e))
+    if wrong:
+        raise Wrong("\n".join(wrong))
+    return found
+
+
+def clean(path):
+    parts = Path(path).parts
+    if not parts or path.startswith("/") or ".." in parts:
+        raise Wrong(f"remove: {path!r} must be a path inside the app")
+    return parts
+
+
+def fingerprint(d):
+    """Changes when any file of the package does."""
+    h = hashlib.sha256()
+    for f in sorted(x for x in d.rglob("*") if x.is_symlink() or x.is_file()):
+        h.update(f"{f.relative_to(d)}\0{f.stat().st_mode & 0o111 if f.exists() else 0}\0".encode())
+        h.update(os.readlink(f).encode() if f.is_symlink() else f.read_bytes())
+    return h.hexdigest()
+
+
+PERMS = {"shared": "shared", "sockets": "sockets", "devices": "devices", "features": "features", "filesystems": "filesystems"}
+
+
+def perms(changes, metadata):
+    """Flatpak's metadata with permissions added (`network`) or taken (`!network`)."""
+    kf = GLib.KeyFile()
+    kf.load_from_data(metadata, len(metadata.encode()), GLib.KeyFileFlags.KEEP_COMMENTS)
+    for group, values in changes.items():
+        if group in ("talk", "own"):
+            for name in values or []:
+                gone = name.startswith("!")
+                kf.set_string("Session Bus Policy", name.lstrip("!"), "none" if gone else group)
+        elif group == "environment":
+            for k, v in (values or {}).items():
+                kf.set_string("Environment", k, str(v))
+        elif group in PERMS:
+            try:
+                now = [x for x in kf.get_string("Context", group).split(";") if x]
+            except GLib.Error:
+                now = []
+            for v in values or []:
+                bare = v.lstrip("!")
+                now = [x for x in now if x.lstrip("!").split(":")[0] != bare.split(":")[0]]
+                if not v.startswith("!"):
+                    now.append(v)
+            kf.set_string("Context", group, "".join(x + ";" for x in now))
+        else:
+            raise Wrong(f"permissions: {group!r} is not known; use {', '.join([*PERMS, 'talk', 'own', 'environment'])}")
+    return kf.to_data()[0]
+
+
+# ---- Flathub ---------------------------------------------------------------
+
+class Upstream:
+    def __init__(self):
+        index = variant(INDEX, fetch(f"{FLATHUB}/summary.idx"))
+        digest = bytes(index.unpack()[0][ARCH][0]).hex()
+        data = gzip.decompress(fetch(f"{FLATHUB}/summaries/{digest}.gz"))
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise Wrong("Flathub's package list is damaged")
+        self.digest = digest
+        self.entries = {text(e): e for e in children(variant(SUMMARY, data).get_child_value(0))}
+        say(f"Flathub has {len(self.entries)} packages")
+
+    def commit(self, ref):
+        e = self.entries.get(ref)
+        return bytes(e.get_child_value(1).get_child_value(1).unpack()).hex() if e else None
+
+
+def objpath(checksum, kind):
+    return f"objects/{checksum[:2]}/{checksum[2:]}.{kind}"
+
+
+class Repo:
+    """A local OSTree repository, with only as much of Flathub in it as needed."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        shutil.rmtree(self.path, ignore_errors=True)
+        run("ostree", "init", "--mode=archive-z2", f"--repo={self.path}")
+
+    def objects(self):
+        return {str(f.relative_to(self.path)) for f in (self.path / "objects").rglob("*") if f.is_file()}
+
+    def meta(self, checksum, kind):
+        """A commit, dirtree or dirmeta of Flathub's, checked by its name."""
+        f = self.path / objpath(checksum, kind)
+        if not f.exists():
+            data = fetch(f"{FLATHUB}/{objpath(checksum, kind)}")
+            if hashlib.sha256(data).hexdigest() != checksum:
+                raise Wrong(f"{checksum}.{kind} is damaged")
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(data)
+        return f.read_bytes()
+
+    def tree(self, checksum):
+        """All folders below a dirtree; the files stay at Flathub."""
+        files, dirs = children(variant(DIRTREE, self.meta(checksum, "dirtree")))
+        for d in children(dirs):
+            _, tree, meta = d.unpack()
+            self.meta(bytes(meta).hex(), "dirmeta")
+            self.tree(bytes(tree).hex())
+        return {text(f): bytes(f.get_child_value(1).unpack()).hex() for f in children(files)}
+
+    def put(self, data, kind):
+        checksum = hashlib.sha256(data).hexdigest()
+        f = self.path / objpath(checksum, kind)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(data)
+        return checksum
+
+    def add(self, folder):
+        """Puts the files of a folder in; gives the dirtree."""
+        run("ostree", "commit", f"--repo={self.path}", "--branch=overlay", "--subject=overlay", f"--tree=dir={folder}",
+            "--owner-uid=0", "--owner-gid=0", "--no-xattrs", "--canonical-permissions")
+        c = (self.path / "refs/heads/overlay").read_text().strip()
+        tree = bytes(variant(COMMIT, self.meta(c, "commit")).get_child_value(6).unpack()).hex()
+        (self.path / "refs/heads/overlay").unlink()
+        (self.path / objpath(c, "commit")).unlink()
+        return tree
+
+    def over(self, below, above, remove=()):
+        """One dirtree on another, without the paths in remove."""
+        files, dirs = {}, {}
+        for tree in (below, above):
+            if not tree:
+                continue
+            f, d = variant(DIRTREE, self.meta(tree, "dirtree")).unpack()
+            for name, c in f:
+                files[name] = bytes(c)
+                dirs.pop(name, None)
+            for name, t, m in d:
+                files.pop(name, None)
+                if tree == above and name in dirs:
+                    t, m = bytes.fromhex(self.over(dirs[name][0].hex(), bytes(t).hex())), dirs[name][1]
+                dirs[name] = (bytes(t), bytes(m))
+        for path in remove:
+            name, rest = path[0], path[1:]
+            if rest and name in dirs:
+                dirs[name] = (bytes.fromhex(self.over(dirs[name][0].hex(), None, [rest])), dirs[name][1])
+            elif rest or files.pop(name, None) is None and dirs.pop(name, None) is None:
+                raise Wrong(f"remove: there is no {'/'.join(path)}")
+        return self.put(raw(GLib.Variant(DIRTREE, (sorted(files.items(), key=lambda x: x[0].encode()),
+                                                   [(n, *x) for n, x in sorted(dirs.items(), key=lambda x: x[0].encode())]))), "dirtree")
+
+    def commit(self, meta, subject, root, rootmeta, key):
+        """A signed commit; gives its name and size."""
+        data = raw(GLib.Variant(COMMIT, (meta, b"", [], subject, "", big(int(time.time())), bytes.fromhex(root), bytes.fromhex(rootmeta))))
+        checksum = self.put(data, "commit")
+        (self.path / objpath(checksum, "commitmeta")).write_bytes(signature(data, key))
+        return checksum, len(data)
+
+    def file(self, checksum):
+        """The contents of a file object of Flathub's."""
+        data = fetch(f"{FLATHUB}/{objpath(checksum, 'filez')}")
+        size = struct.unpack(">I", data[:4])[0]
+        return zlib.decompress(data[8 + size:], -15)
+
+
+# ---- building --------------------------------------------------------------
+
+def sign_args(key):
+    return [f"--gpg-sign={key}"] + ([f"--gpg-homedir={os.environ['GNUPGHOME']}"] if os.environ.get("GNUPGHOME") else [])
+
+
+def builder(p, manifest, work, key):
+    repo = Repo(work / "repo")
+    run("flatpak", "remote-add", "--user", "--if-not-exists", "flathub", FLATHUB_REPO)
+    run("flatpak-builder", "--user", "--install-deps-from=flathub", "--force-clean", "--disable-rofiles-fuse",
+        f"--repo={repo.path}", f"--default-branch={p['branch']}", f"--state-dir={work / 'state'}", *sign_args(key),
+        work / "app", manifest.name, cwd=manifest.parent)
+    return repo, set()
+
+
+def own(p, up, work, key):
+    src = work / "src"
+    shutil.copytree(p["dir"], src, symlinks=True)
+    return builder(p, src / p["manifest"], work, key)
+
+
+def patch(p, up, work, key):
+    src = work / "src"
+    run("git", "clone", "-q", "--depth=1", "--recurse-submodules", "--shallow-submodules", f"{FLATHUB_GIT}/{p['id']}", src)
+    for f in p["patches"]:
+        run("git", "-C", src, "apply", "--index", "--verbose", f.resolve())
+    names = [p["manifest"]] if p.get("manifest") else [f"{p['id']}.{x}" for x in ("yml", "yaml", "json")]
+    manifest = next((src / n for n in names if (src / n).is_file()), None)
+    if not manifest:
+        raise Wrong(f"{p['id']}: Flathub's repository has no {' or '.join(names)}")
+    return builder(p, manifest, work, key)
+
+
+def tweak(p, up, work, key):
+    """Flathub's build with a few files changed: the rest stays at Flathub."""
+    ref = f"app/{p['id']}/{ARCH}/{p['branch']}"
+    checksum = up.commit(ref)
+    repo = Repo(work / "repo")
+    head = variant(COMMIT, repo.meta(checksum, "commit"))
+    meta = {text(k): k.get_child_value(1).get_variant() for k in children(head.get_child_value(0))}
+    root = bytes(head.get_child_value(6).unpack()).hex()
+    rootmeta = bytes(head.get_child_value(7).unpack()).hex()
+    repo.meta(rootmeta, "dirmeta")
+    repo.tree(root)
+    theirs = repo.objects()
+
+    over = work / "over"
+    if p["overlay"].is_dir():
+        shutil.copytree(p["overlay"], over, symlinks=True)
+    over.mkdir(exist_ok=True)
+    metadata = perms(p.get("permissions") or {}, meta["xa.metadata"].get_string())
+    (over / "metadata").write_text(metadata)
+    # what the desktop sees of an app is a copy, in export/
+    for sub in ("applications", "icons", "metainfo", "mime", "dbus-1"):
+        if (over / "files/share" / sub).is_dir():
+            shutil.copytree(over / "files/share" / sub, over / "export/share" / sub, symlinks=True, dirs_exist_ok=True)
+    root = repo.over(root, repo.add(over), [clean(r) for r in p.get("remove") or []])
+
+    meta["xa.metadata"] = GLib.Variant("s", metadata)
+    keep = ("xa.metadata", "xa.ref", "xa.installed-size", "xa.download-size", "ostree.ref-binding", "appdata-content-rating")
+    meta = {k: meta[k] for k in keep if k in meta}
+    checksum, size = repo.commit(meta, f"Flathub's {checksum[:12]}, changed by SplashOS", root, rootmeta, key)
+    sizes = [meta[k].get_uint64() if k in meta else 0 for k in ("xa.installed-size", "xa.download-size")]
+    repo.entry = GLib.Variant(ENTRY, (ref, (size, bytes.fromhex(checksum), {"xa.data": GLib.Variant("(tts)", (*sizes, metadata))})))
+    return repo, theirs
+
+
+def entries(repo):
+    """What flatpak itself says about the packages in a repository."""
+    idx = variant(INDEX, (repo.path / "summary.idx").read_bytes())
+    digest = bytes(idx.unpack()[0][ARCH][0]).hex()
+    s = variant(SUMMARY, gzip.decompress((repo.path / f"summaries/{digest}.gz").read_bytes()))
+    return [e for e in children(s.get_child_value(0)) if text(e).startswith(("app/", "runtime/"))]
+
+
+def build(p, up, state, out, work, key):
+    say(f"building {p['id']} ({p['kind']})")
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    repo, theirs = {"own": own, "patch": patch, "tweak": tweak}[p["kind"]](p, up, work, key)
+    home = state / p["id"]
+    before = json.loads((home / "entry.json").read_text()) if (home / "entry.json").is_file() else None
+    shutil.rmtree(home, ignore_errors=True)
+    home.mkdir(parents=True)
+    if p["kind"] == "tweak":
+        found = [repo.entry]
+    else:
+        run("flatpak", "build-update-repo", "--generate-static-deltas", *sign_args(key), repo.path)
+        found = entries(repo)
+        icons = work / "appstream"
+        run("ostree", f"--repo={repo.path}", "checkout", "--user-mode", f"appstream2/{ARCH}", icons)
+        if (icons / "icons").is_dir():
+            shutil.copytree(icons / "icons", home / "icons")
+        if p["kind"] == "own":
+            shutil.copy(icons / "appstream.xml", home / "appstream.xml")
+        # flatpak's own catalogue is not the one that is served
+        for branch in (f"appstream2/{ARCH}", f"appstream/{ARCH}"):
+            run("ostree", f"--repo={repo.path}", "refs", "--delete", branch)
+        run("ostree", f"--repo={repo.path}", "prune", "--refs-only", "--depth=0")
+    files = sorted((repo.objects() - theirs) | {str(f.relative_to(repo.path)) for d in ("deltas", "delta-indexes") if (repo.path / d).is_dir()
+                                                for f in (repo.path / d).rglob("*") if f.is_file()})
+    for f in files:
+        (out / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(repo.path / f, out / f)
+    size = sum((out / f).stat().st_size for f in files)
+    json.dump({
+        "kind": p["kind"],
+        "note": " ".join(str(p.get("note") or "").split()),
+        "source": fingerprint(p["dir"]),
+        "upstream": up.commit(f"app/{p['id']}/{ARCH}/{p['branch']}"),
+        "entries": [base64.b64encode(raw(e)).decode() for e in found],
+        "files": files,
+        # the build before stays for whoever is downloading it just now
+        "previous": before["files"] if before else [],
+    }, open(home / "entry.json", "w"), indent=1)
+    say(f"{p['id']}: {len(files)} files, {size / 1e6:.1f} MB")
+
+
+# ---- merging ---------------------------------------------------------------
+
+def custom(component, values):
+    c = component.find("custom")
+    if c is None:
+        c = ET.SubElement(component, "custom")
+    for k, v in values.items():
+        ET.SubElement(c, "value", key=k).text = v
+
+
+def catalogue(theirs, state, ours):
+    """Flathub's app catalogue with ours in it."""
+    root = ET.fromstring(theirs)
+    root.set("origin", "splashos")
+    at = {}
+    for c in root.findall("component"):
+        at.setdefault(c.findtext("id").removesuffix(".desktop"), []).append(c)
+    for app, e in ours.items():
+        if e["kind"] == "own":
+            for c in at.get(app, []):
+                root.remove(c)
+            for c in ET.parse(state / app / "appstream.xml").getroot().findall("component"):
+                custom(c, {"splashos::kind": "own"})
+                root.append(c)
+        else:
+            for c in at.get(app, []):
+                custom(c, {"splashos::kind": e["kind"], "splashos::note": e["note"]})
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def appstream(up, state, ours, out, work, key):
+    """Commits the merged catalogue. Icons of Flathub's stay at Flathub."""
+    ref = f"appstream2/{ARCH}"
+    checksum = up.commit(ref)
+    repo = Repo(work / "appstream-repo")
+    head = variant(COMMIT, repo.meta(checksum, "commit"))
+    root, rootmeta = (bytes(head.get_child_value(i).unpack()).hex() for i in (6, 7))
+    repo.meta(rootmeta, "dirmeta")
+    files = repo.tree(root)
+    theirs = repo.objects()
+    over = work / "appstream-over"
+    shutil.rmtree(over, ignore_errors=True)
+    over.mkdir(parents=True)
+    (over / "appstream.xml").write_bytes(catalogue(repo.file(files["appstream.xml"]), state, ours))
+    for app in ours:
+        if (state / app / "icons").is_dir():
+            shutil.copytree(state / app / "icons", over / "icons", dirs_exist_ok=True)
+    meta = {"ostree.ref-binding": GLib.Variant("as", [ref])}
+    new, size = repo.commit(meta, "Update appstream", repo.over(root, repo.add(over)), rootmeta, key)
+    mine = sorted(repo.objects() - theirs)
+    for f in mine:
+        (out / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(repo.path / f, out / f)
+    return GLib.Variant(ENTRY, (ref, (size, bytes.fromhex(new), {}))), mine
+
+
+def merged(up, ours):
+    """Every package once; ours wins, with all that belongs to it."""
+    every = {r: e for r, e in up.entries.items() if r.startswith(("app/", "runtime/"))}
+    for e in ours.values():
+        for b in e["entries"]:
+            v = variant(ENTRY, base64.b64decode(b))
+            every[text(v)] = v
+    return every
+
+
+def signature(data, key):
+    r = subprocess.run(["gpg", "--batch", "--detach-sign", "--local-user", key], input=data, check=True, capture_output=True)
+    return raw(GLib.Variant("a{sv}", {"ostree.gpgsigs": GLib.Variant("aay", [r.stdout])}))
+
+
+def write_list(every, out, key):
+    refs = GLib.VariantBuilder.new(GLib.VariantType("a(s(taya{sv}))"))
+    for r in sorted(every, key=lambda r: r.encode()):
+        refs.add_value(every[r])
+    b = GLib.VariantBuilder.new(GLib.VariantType(SUMMARY))
+    b.add_value(refs.end())
+    b.add_value(GLib.Variant("a{sv}", {"xa.summary-version": GLib.Variant("u", 1)}))
+    data = raw(b.end())
+    digest = hashlib.sha256(data).hexdigest()
+    (out / "summaries").mkdir(parents=True, exist_ok=True)
+    (out / f"summaries/{digest}.gz").write_bytes(gzip.compress(data, 9, mtime=0))
+    index = raw(GLib.Variant(INDEX, ({ARCH: (bytes.fromhex(digest), [], {})}, {
+        "ostree.summary.mode": GLib.Variant("s", "archive-z2"),
+        "ostree.summary.tombstone-commits": GLib.Variant("b", False),
+        "ostree.summary.indexed-deltas": GLib.Variant("b", True),
+        "ostree.summary.last-modified": GLib.Variant("t", big(int(time.time()))),
+        "xa.cache-version": GLib.Variant("u", 2),
+        "xa.title": GLib.Variant("s", "SplashOS"),
+        "xa.comment": GLib.Variant("s", "Apps for SplashOS: Flathub's, and our own"),
+        "xa.homepage": GLib.Variant("s", "https://splashos.com"),
+        "xa.default-branch": GLib.Variant("s", "stable"),
+    })))
+    (out / "summary.idx").write_bytes(index)
+    (out / "summary.idx.sig").write_bytes(signature(index, key))
+    return f"summaries/{digest}.gz"
+
+
+# ---- what the Store shows --------------------------------------------------
+
+def storefront(known, old):
+    """Charts, stories and ratings in one file, so that the Store asks only us."""
+    def ids(path):
+        hits = json.loads(fetch(f"{API}/{path}"))["hits"]
+        return [i for i in (h.get("app_id") or h["id"].replace("_", ".") for h in hits) if i in known]
+
+    front = {"version": 1, "stories": stories(known)}
+    for name, get in {
+        "trending": lambda: ids("collection/trending?page=1&per_page=50"),
+        "popular": lambda: ids("collection/popular?page=1&per_page=50"),
+        "new": lambda: ids("collection/recently-added?page=1&per_page=50"),
+        "today": lambda: json.loads(fetch(f"{API}/app-picks/app-of-the-day/{time.strftime('%Y-%m-%d', time.gmtime())}"))["app_id"],
+        "ratings": lambda: ratings(json.loads(fetch(RATINGS)), known),
+    }.items():
+        try:
+            front[name] = get()
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            # yesterday's chart is better than none
+            say(f"no new {name}: {e}")
+            if name in old:
+                front[name] = old[name]
+    return front
+
+
+def ratings(all_, known):
+    """{app: [average, how many]}"""
+    r = {}
+    for app, s in all_.items():
+        app = app.removesuffix(".desktop")
+        n = sum(s.get(f"star{i}", 0) for i in range(1, 6))
+        if n and app in known and n > r.get(app, [0, 0])[1]:
+            r[app] = [round(sum(i * s.get(f"star{i}", 0) for i in range(1, 6)) / n, 2), n]
+    return r
+
+
+def stories(known):
+    found = []
+    for f in sorted((TOP / "stories").glob("*.yml")):
+        s = yaml.safe_load(f.read_text())
+        missing = {"title", "summary", "apps"} - set(s)
+        if missing:
+            raise Wrong(f"stories/{f.name}: {', '.join(sorted(missing))} is missing")
+        s["apps"] = [a for a in s["apps"] if a in known]
+        if s["apps"]:
+            found.append({k: s[k] for k in ("title", "summary", "kicker", "text", "color", "apps") if k in s})
+    return found
+
+
+# ---- the whole thing -------------------------------------------------------
+
+def stale(p, up, state):
+    f = state / p["id"] / "entry.json"
+    if not f.is_file():
+        return "new"
+    e = json.loads(f.read_text())
+    if e["source"] != fingerprint(p["dir"]) or e["kind"] != p["kind"]:
+        return "changed here"
+    now = up.commit(f"app/{p['id']}/{ARCH}/{p['branch']}")
+    if p["kind"] != "own" and now != e["upstream"]:
+        return "changed at Flathub"
+    return None
+
+
+def sync(a):
+    out, state, work = Path(a.out).resolve(), Path(a.state).resolve(), Path(a.work).resolve()
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    state.mkdir(parents=True, exist_ok=True)
+    every = packages()
+    up = Upstream()
+    failed = []
+    for p in every:
+        if p["kind"] != "own" and not up.commit(f"app/{p['id']}/{ARCH}/{p['branch']}"):
+            failed.append(f"{p['id']}: Flathub has no such app")
+            continue
+        why = stale(p, up, state)
+        if not why:
+            continue
+        say(f"{p['id']}: {why}")
+        kept = work / "kept"
+        shutil.rmtree(kept, ignore_errors=True)
+        if (state / p["id"]).is_dir():
+            shutil.copytree(state / p["id"], kept)
+        try:
+            build(p, up, state, out, work / "build", a.key)
+        except (Wrong, subprocess.CalledProcessError, OSError, GLib.Error, KeyError) as e:
+            # one broken package must not keep the others from their updates
+            failed.append(f"{p['id']}: {e}")
+            shutil.rmtree(state / p["id"], ignore_errors=True)
+            if kept.is_dir():
+                shutil.copytree(kept, state / p["id"])
+
+    names = {p["id"] for p in every}
+    gone = set()
+    for d in [x for x in state.iterdir() if x.is_dir() and x.name not in names]:
+        e = json.loads((d / "entry.json").read_text())
+        gone |= set(e["files"]) | set(e["previous"])
+        shutil.rmtree(d)
+    ours = {d.name: json.loads((d / "entry.json").read_text()) for d in sorted(state.iterdir()) if d.is_dir()}
+
+    listing = state / "list.json"
+    old = json.loads(listing.read_text()) if listing.is_file() else {}
+    want = hashlib.sha256(json.dumps([up.digest, {k: [e["entries"], e["note"], e["kind"]] for k, e in ours.items()}], sort_keys=True).encode()).hexdigest()
+    front = storefront({r.split("/")[1] for r in merged(up, ours) if r.startswith("app/")}, old.get("front", {}))
+    (out / "store").mkdir()
+    (out / "store/front.json").write_text(json.dumps(front, ensure_ascii=False, separators=(",", ":")))
+    new = dict(old, front=front)
+    if old.get("want") != want or a.force:
+        entry, mine = appstream(up, state, ours, out, work, a.key)
+        full = merged(up, ours)
+        full[text(entry)] = entry
+        listed = write_list(full, out, a.key)
+        # the lists before this one stay for a while: somebody may be reading them
+        history = [[*mine, listed], *old.get("history", [])]
+        for h in history[4:]:
+            gone |= set(h)
+        new |= {"want": want, "history": history[:4]}
+        say(f"{len(full)} packages, {len(ours)} of them ours")
+    else:
+        say("the package list is as it was")
+
+    # what the state from before had and nobody needs any more
+    before = set(old.get("server", []))
+    keep = {f for e in ours.values() for f in e["files"] + e["previous"]} | {f for h in new.get("history", []) for f in h}
+    new["server"] = sorted(keep)
+    gone = sorted((gone | before) - keep)
+    (work / "delete.txt").write_text("".join(f + "\n" for f in gone))
+    listing.write_text(json.dumps(new, ensure_ascii=False))
+    static(out, a.key)
+    say(f"to upload: {sum(f.stat().st_size for f in out.rglob('*') if f.is_file()) / 1e6:.1f} MB; to delete: {len(gone)} files")
+    if failed:
+        (work / "failed.txt").write_text("\n".join(failed) + "\n")
+        print("\n".join(f"::error::{f}" for f in failed))
+    else:
+        (work / "failed.txt").unlink(missing_ok=True)
+
+
+def static(out, key):
+    """The files that hardly change: the remote's description and the redirect rule."""
+    ours = subprocess.run(["gpg", "--batch", "--export", key], check=True, capture_output=True).stdout
+    theirs = base64.b64decode(re.search(r"GPGKey=(\S+)", (TOP / "tools/flathub.flatpakrepo").read_text())[1])
+    if not ours:
+        raise Wrong("the signing key is not here")
+    # both keys: Flathub's builds keep Flathub's signature
+    (out / "splashos.flatpakrepo").write_text(
+        "[Flatpak Repo]\nTitle=SplashOS\n" f"Url={URL}/\n" "Homepage=https://splashos.com/\nComment=Apps for SplashOS\n"
+        "Description=Everything on Flathub, and SplashOS's own packages\nDefaultBranch=stable\n"
+        f"GPGKey={base64.b64encode(ours + theirs).decode()}\n")
+    (out / "config").write_text("[core]\nrepo_version=1\nmode=archive-z2\nindexed-deltas=true\n")
+    shutil.copy(TOP / "tools/htaccess", out / ".htaccess")
+    shutil.copy(TOP / "tools/index.html", out / "index.html")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("sync")
+    s.add_argument("--out", required=True)
+    s.add_argument("--state", required=True)
+    s.add_argument("--work", default="work")
+    s.add_argument("--key", required=True)
+    s.add_argument("--force", action="store_true")
+    sub.add_parser("check")
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "check":
+            for p in packages():
+                print(p["id"], p["kind"])
+            for f in (TOP / "stories").glob("*.yml"):
+                yaml.safe_load(f.read_text())
+        else:
+            sync(a)
+    except Wrong as e:
+        sys.exit(str(e))
+
+
+if __name__ == "__main__":
+    main()

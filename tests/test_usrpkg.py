@@ -1,0 +1,93 @@
+import os, sys, tempfile, unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import usrpkg as u
+from gi.repository import GLib
+
+
+def folder(files):
+    d = Path(tempfile.mkdtemp()) / "org.example.App"
+    for name, text in files.items():
+        (d / name).parent.mkdir(parents=True, exist_ok=True)
+        (d / name).write_text(text)
+    return d
+
+
+class Descriptions(unittest.TestCase):
+    def wrong(self, files, why):
+        with self.assertRaises(u.Wrong) as e:
+            u.package(folder(files))
+        self.assertIn(why, str(e.exception))
+
+    def test_examples_are_right(self):
+        kinds = {p["id"]: p["kind"] for p in u.packages(u.TOP / "examples")}
+        self.assertEqual(sorted(kinds.values()), ["own", "patch", "tweak"])
+
+    def test_what_is_wrong(self):
+        self.wrong({"x": ""}, "package.yml is missing")
+        self.wrong({"package.yml": "kind: thing"}, "kind must be")
+        self.wrong({"package.yml": "kind: own"}, "org.example.App.yml is missing")
+        self.wrong({"package.yml": "kind: own\nnote: x\nremove: [a]"}, "has no note, remove")
+        self.wrong({"package.yml": "kind: patch"}, "say in note")
+        self.wrong({"package.yml": "kind: patch\nnote: x"}, "no .patch files")
+        self.wrong({"package.yml": "kind: tweak\nnote: x"}, "nothing is changed")
+        self.wrong({"package.yml": "kind: tweak\nnote: x\nremove: [../a]"}, "inside the app")
+        self.wrong({"package.yml": "kind: tweak\nnote: x\npermissions: {socket: [x11]}"}, "not known")
+
+    def test_fingerprint(self):
+        d = folder({"a": "1"})
+        one = u.fingerprint(d)
+        self.assertEqual(one, u.fingerprint(d))
+        (d / "a").write_text("2")
+        self.assertNotEqual(one, u.fingerprint(d))
+
+
+class Permissions(unittest.TestCase):
+    BASE = "[Application]\nname=x\n\n[Context]\nshared=network;ipc;\nfilesystems=home:ro;\n"
+
+    def read(self, changes):
+        kf = GLib.KeyFile()
+        t = u.perms(changes, self.BASE)
+        kf.load_from_data(t, len(t), 0)
+        return lambda g, k: kf.get_string(g, k)
+
+    def test_all(self):
+        g = self.read({"shared": ["!network"], "sockets": ["wayland"], "filesystems": ["home"], "talk": ["a.b.C", "!d.e.F"], "environment": {"A": 1}})
+        self.assertEqual(g("Context", "shared"), "ipc;")
+        self.assertEqual(g("Context", "sockets"), "wayland;")
+        self.assertEqual(g("Context", "filesystems"), "home;")
+        self.assertEqual(g("Session Bus Policy", "a.b.C"), "talk")
+        self.assertEqual(g("Session Bus Policy", "d.e.F"), "none")
+        self.assertEqual(g("Environment", "A"), "1")
+
+
+class Trees(unittest.TestCase):
+    def names(self, repo, tree, at=""):
+        f, d = u.variant(u.DIRTREE, repo.meta(tree, "dirtree")).unpack()
+        r = {at + n: bytes(c).hex() for n, c in f}
+        for n, t, _ in d:
+            r |= self.names(repo, bytes(t).hex(), f"{at}{n}/")
+        return r
+
+    def test_over(self):
+        repo = u.Repo(Path(tempfile.mkdtemp()) / "repo")
+        one = repo.add(folder({"a": "1", "d/b": "2", "d/e/c": "3", "x/y": "4"}))
+        two = repo.add(folder({"d/b": "new", "d/z": "5", "x": "a file now"}))
+        was, now = self.names(repo, one), self.names(repo, repo.over(one, two, [("a",), ("d", "e")]))
+        self.assertEqual(sorted(now), ["d/b", "d/z", "x"])
+        self.assertNotEqual(now["d/b"], was["d/b"])
+        # nothing on top is the same tree, to the byte
+        self.assertEqual(repo.over(one, None), one)
+        with self.assertRaises(u.Wrong):
+            repo.over(one, None, [("d", "nothing")])
+
+
+class Front(unittest.TestCase):
+    def test_ratings(self):
+        r = u.ratings({"a.desktop": {"star5": 1, "star4": 1}, "a": {"star1": 1}, "b": {}, "c": {"star5": 9}}, {"a", "b"})
+        self.assertEqual(r, {"a": [4.5, 2]})
+
+
+if __name__ == "__main__":
+    unittest.main()

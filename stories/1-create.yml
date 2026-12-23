@@ -1,0 +1,6 @@
+kicker: Make something
+title: Your Own Studio
+summary: Draw, cut, record and mix with tools professionals use
+text: Every one of these is free, and none of them asks for a subscription. Start with a sketch in Krita, bring it to life in Blender and cut the result in Kdenlive.
+color: "#9141ac"
+apps: [org.kde.krita, org.blender.Blender, org.inkscape.Inkscape, org.gimp.GIMP, org.kde.kdenlive, com.obsproject.Studio, org.audacityteam.Audacity, org.ardour.Ardour]

@@ -1,0 +1,9 @@
+# Flathub's own build with a few files and permissions changed. Nothing is
+# compiled, and only the changed files take space here.
+kind: tweak
+note: Has no access to the network
+permissions:
+  shared: ["!network"]
+  environment: { SPLASHOS: "1" }
+remove:
+  - files/share/locale/fr

@@ -1,0 +1,71 @@
+# Keeps https://usrpkg.splashos.com in step with Flathub and with packages/.
+# Secrets: SPLASHOS_SFTP_USER, SPLASHOS_SFTP_PRIVATE_KEY (as in the other
+# repositories) and USRPKG_GPG_KEY, the armored private key that signs.
+name: sync
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */3 * * *"
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/setup.sh
+      - run: python3 tools/usrpkg.py check
+      - run: python3 -m unittest discover -s tests -v
+      - name: Trial with the examples
+        run: ./tests/trial.sh
+
+  sync:
+    needs: test
+    if: ${{ !cancelled() && needs.test.result != 'failure' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    # one at a time: each goes on from the state of the one before
+    concurrency:
+      group: usrpkg
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/setup.sh
+      - name: Keys
+        env:
+          SFTP_KEY: ${{ secrets.SPLASHOS_SFTP_PRIVATE_KEY }}
+          GPG_KEY: ${{ secrets.USRPKG_GPG_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$SFTP_KEY" > "$RUNNER_TEMP/sftp"
+          printf '%s\n' "$GPG_KEY" | gpg --batch --import
+          echo "KEY=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10;exit}')" >> "$GITHUB_ENV"
+          echo "SFTP_KEY_FILE=$RUNNER_TEMP/sftp" >> "$GITHUB_ENV"
+      - name: The state of the last sync
+        env:
+          SFTP_USER: ${{ secrets.SPLASHOS_SFTP_USER }}
+        run: python3 tools/upload.py state state
+      - name: Build and merge
+        run: python3 tools/usrpkg.py sync --out out --state state --work work --key "$KEY"
+      - name: Upload
+        env:
+          SFTP_USER: ${{ secrets.SPLASHOS_SFTP_USER }}
+        run: python3 tools/upload.py push out state work/delete.txt
+      - name: Look at it as a computer with SplashOS does
+        run: ./tests/live.sh
+      - name: Keep the schedule alive
+        # GitHub stops schedules of repositories nobody pushes to
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/sync.yml/enable"
+      - name: Packages that did not build
+        run: if [ -e work/failed.txt ]; then cat work/failed.txt; exit 1; fi

@@ -1,0 +1,4 @@
+# What is not here is at Flathub. Needs mod_rewrite and AllowOverride FileInfo.
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^((?:objects|deltas|delta-indexes)/.+)$ https://dl.flathub.org/repo/$1 [R=302,L]

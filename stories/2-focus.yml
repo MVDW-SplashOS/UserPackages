@@ -1,0 +1,6 @@
+kicker: Get things done
+title: A Quieter Desk
+summary: Small apps that keep your head clear
+text: Write without distractions, keep one list of what matters, and take a break when it is time.
+color: "#1c71d8"
+apps: [io.github.alainm23.planify, org.gnome.World.Iotas, md.obsidian.Obsidian, org.gnome.gitlab.somas.Apostrophe, io.gitlab.idevecore.Pomodoro, org.gnome.Solanum, com.rafaelmardojai.Blanket]

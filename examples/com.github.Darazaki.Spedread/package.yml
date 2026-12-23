@@ -1,0 +1,4 @@
+# Built again from Flathub's sources with patches/*.patch on its repository.
+# A patch may also add patches for the app itself and name them in the manifest.
+kind: patch
+note: Cannot reach the graphics card

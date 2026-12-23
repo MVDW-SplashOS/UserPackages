@@ -1,0 +1,6 @@
+kicker: Yours alone
+title: Keep It to Yourself
+summary: Passwords, messages and files that stay private
+text: These apps encrypt what you give them, and their sources are open for anyone to check.
+color: "#26a269"
+apps: [org.keepassxc.KeePassXC, com.belmoussaoui.Authenticator, org.gnome.World.Secrets, org.gnome.Fractal, org.cryptomator.Cryptomator, org.gnome.World.PikaBackup]

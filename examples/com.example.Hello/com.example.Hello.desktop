@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Hello
+Comment=Says hello
+Exec=hello
+Icon=com.example.Hello
+Categories=Utility;
