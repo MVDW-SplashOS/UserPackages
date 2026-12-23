@@ -33,7 +33,6 @@ def put(sftp, data, name):
         sftp.put(str(data), new)
     else:
         sftp.putfo(io.BytesIO(data), new)
-    sftp.chmod(new, 0o644)
     sftp.posix_rename(new, to)
 
 
